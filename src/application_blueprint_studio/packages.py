@@ -12,7 +12,7 @@ from typing import Literal
 import zipfile
 import zlib
 
-from .contracts import PLATFORMS, contract, options_schema, resolve_setup, validate
+from .contracts import PLATFORMS, VERSION, contract, options_schema, resolve_setup, validate
 from .domain import StudioError, canonical, digest, strict_json
 from .filesystem import checked_path, no_replace, portable, unsafe_stat
 from .rendering import checked_template
@@ -211,6 +211,10 @@ def _tree(entries: list[Entry] | tuple[Entry, ...]) -> dict[str, Entry]:
 
 
 def _check_manifest(manifest: dict, schema: dict, entries: dict[str, Entry], package_digest: str) -> None:
+    if not VERSION.fullmatch(manifest["version"]):
+        raise StudioError(2, "semantic-version", "Use three bounded numeric semantic version components.")
+    if len(manifest["tools"]) > 32 or len(manifest["checks"]) > 32 or len(manifest["certification_samples"]) > 8:
+        raise StudioError(2, "recipe-limit", "Use at most 32 tools and checks and at most eight certification samples.")
     platforms = set(manifest["target_platforms"])
     if platforms - PLATFORMS:
         raise StudioError(3, "target-platform", "Contract version one supports Windows and Linux.")
@@ -245,6 +249,8 @@ def _check_manifest(manifest: dict, schema: dict, entries: dict[str, Entry], pac
         if "when_option" in rule and rule["when_option"]["key"] not in schema["properties"]:
             raise StudioError(2, "option-rule", "Conditional file rule references an unknown option.")
         if rule["mode"] == "render":
+            if PurePosixPath(path).suffix.lower() in BINARY_ASSETS:
+                raise StudioError(2, "template-type", "Binary asset paths may be copied without rendering.")
             checked_template(entry.content, path)
     if any(f"templates/{path}".casefold() in (key.casefold() for key in entries) for path in RESERVED):
         raise StudioError(2, "reserved-output", "Template tree collides with generator-owned metadata.")

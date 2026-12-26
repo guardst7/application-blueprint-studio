@@ -55,7 +55,32 @@ def check_library(connection: sqlite3.Connection) -> None:
     if connection.execute("SELECT 1 FROM blueprint_versions WHERE sealed=0 LIMIT 1").fetchone():
         raise StudioError(5, "unsealed-library", "Library contains an unsealed version.")
     for row in connection.execute(VERSIONS):
-        _snapshot(connection, dict(row))
+        selected = dict(row)
+        package = _snapshot(connection, selected)
+        if selected["policy_version"] == POLICY:
+            _check_certificate(connection, selected, package)
+
+
+def _check_certificate(connection: sqlite3.Connection, version: dict, package: Package) -> None:
+    # Import here because the verification coordinator also uses this repository.
+    from .verification import validate_passing
+
+    rows = connection.execute("""SELECT v.target_platform,v.report_json FROM certification_evidence AS e
+        JOIN blueprint_verifications AS v ON v.verification_id=e.verification_id AND v.version_id=e.version_id
+        WHERE e.certification_id=? AND e.version_id=? AND v.policy_version=? AND v.status='passed'""",
+        (version["certification_id"], version["version_id"], POLICY))
+    platforms = set()
+    try:
+        for row in rows:
+            report = json.loads(row["report_json"])
+            validate_passing(report, package)
+            if report["platform"] != row["target_platform"]:
+                raise ValueError("inconsistent native platform")
+            platforms.add(row["target_platform"])
+        if platforms != set(package.manifest["target_platforms"]):
+            raise ValueError("incomplete native evidence")
+    except (ValueError, TypeError, StudioError) as exc:
+        raise StudioError(5, "certification-integrity", "Installed certification does not have complete exact-version evidence.") from exc
 
 
 def _find(connection: sqlite3.Connection, key: str, version: str | None) -> dict:
@@ -107,7 +132,10 @@ class BlueprintRepository:
             summary = _find(connection, key, version)
             if certified and summary["policy_version"] != POLICY:
                 raise StudioError(3, "certification-required", "The selected version needs a current certification.")
-            return summary, _snapshot(connection, summary)
+            package = _snapshot(connection, summary)
+            if certified:
+                _check_certificate(connection, summary, package)
+            return summary, package
 
     def install(self, package: Package) -> dict:
         """Add and seal all package entries in one immediate transaction."""
@@ -239,7 +267,7 @@ class BlueprintRepository:
             if action == "activate":
                 if chosen["policy_version"] != POLICY:
                     raise StudioError(3, "certification-required", "Certify this exact version before activating it.")
-                _snapshot(connection, chosen)
+                _check_certificate(connection, chosen, _snapshot(connection, chosen))
                 connection.execute("""INSERT INTO blueprint_active_versions VALUES (?,?,?,?,?) ON CONFLICT(blueprint_key)
                     DO UPDATE SET version_id=excluded.version_id,certification_id=excluded.certification_id,
                     activated_at=excluded.activated_at,activated_by=excluded.activated_by""",

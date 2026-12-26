@@ -1,0 +1,403 @@
+"""Tk-only project wizard and schema-driven form controls."""
+
+from __future__ import annotations
+
+from copy import deepcopy
+import json
+from pathlib import Path
+import shlex
+import os
+import tkinter as tk
+from tkinter import filedialog, messagebox, simpledialog, ttk
+
+from .contracts import POLICY, defaults, option_node, setup_contract, validate
+from .domain import StudioError, canonical, read_json
+from .filesystem import checked_path, write_new
+
+
+PROJECT_FIELDS = ("name", "slug", "identifier", "version", "author", "description", "license")
+LABELS = {"name": "Project name", "slug": "Folder slug", "identifier": "Python identifier", "version": "Project version",
+          "author": "Author", "description": "Description", "license": "License", "repository_parent": "Repository parent"}
+
+
+def config_command(data: Path, setup_path: Path, *, create: bool = True) -> str:
+    """Format a copyable command with platform-appropriate argument quoting."""
+    argv = ["abs-studio", "--data-dir", str(data), "--json", "project", "create" if create else "plan", "--config", str(setup_path)]
+    if create:
+        argv.append("--allow-execute")
+    if os.name == "nt":
+        return " ".join("'" + item.replace("'", "''") + "'" if any(char.isspace() or char in "'`$;&|<>" for char in item) else item
+                        for item in argv)
+    return shlex.join(argv)
+
+
+class OptionForm:
+    """Render version-one option controls and preserve optional fields and exact JSON types."""
+
+    def __init__(self, frame: ttk.Frame, schema: dict, values: dict, *, root: dict | None = None) -> None:
+        self.root = schema if root is None else root
+        self.fields = {}
+        for key, original in schema.get("properties", {}).items():
+            rule = option_node(original, self.root)
+            group = ttk.Frame(frame)
+            group.pack(fill="x", pady=(0, 7))
+            present = key in values or "default" in rule
+            required = key in schema.get("required", [])
+            caption = rule.get("title", key.replace("_", " ").capitalize())
+            tracked = tk.BooleanVar(group, value=present or required)
+            if not required and "default" not in rule:
+                ttk.Checkbutton(group, text=caption, variable=tracked).pack(anchor="w")
+            else:
+                ttk.Label(group, text=caption).pack(anchor="w")
+            value = values.get(key, rule.get("default"))
+            if rule.get("description"):
+                ttk.Label(group, text=rule["description"], wraplength=650).pack(anchor="w", pady=(1, 3))
+            read = self._control(group, key, rule, value)
+            self.fields[key] = (tracked, read)
+
+    def _control(self, parent: ttk.Frame, key: str, rule: dict, value):
+        kind = rule["type"]
+        if "enum" in rule:
+            choices = rule["enum"]
+            labels = [str(item) if isinstance(item, str) else json.dumps(item) for item in choices]
+            selector = ttk.Combobox(parent, values=labels, state="readonly", width=42)
+            selector.pack(anchor="w", fill="x")
+            index = next((index for index, item in enumerate(choices) if type(item) is type(value) and item == value), -1)
+            if index >= 0:
+                selector.current(index)
+
+            def selected():
+                if selector.current() < 0:
+                    raise StudioError(2, "option-selection", "Choose a value for this option.", field=f"options.{key}")
+                return choices[selector.current()]
+
+            return selected
+        if kind == "object":
+            group = ttk.Frame(parent, padding=(15, 3))
+            group.pack(fill="x")
+            return OptionForm(group, rule, value or {}, root=self.root).read
+        if kind == "boolean":
+            state = tk.BooleanVar(parent, value=value if isinstance(value, bool) else False)
+            ttk.Checkbutton(parent, text="Enabled", variable=state).pack(anchor="w")
+            return state.get
+        if kind == "array":
+            choices = rule["items"]["enum"]
+            control = tk.Listbox(parent, selectmode="multiple", exportselection=False, height=min(5, max(1, len(choices))))
+            control.pack(fill="x")
+            for index, item in enumerate(choices):
+                control.insert("end", str(item))
+                if item in (value or []):
+                    control.selection_set(index)
+            return lambda: [choices[index] for index in control.curselection()]
+        entry = ttk.Entry(parent)
+        entry.pack(fill="x")
+        if value is not None:
+            entry.insert(0, str(value))
+
+        def retrieve():
+            text = entry.get()
+            try:
+                if kind == "integer":
+                    return int(text)
+                if kind == "number":
+                    import math
+
+                    number = float(text)
+                    if not math.isfinite(number):
+                        raise ValueError(text)
+                    return number
+                return text
+            except ValueError as exc:
+                raise StudioError(2, "option-number", "Enter a finite number of the required type.", field=f"options.{key}") from exc
+
+        return retrieve
+
+    def read(self) -> dict:
+        """Return selected options only, leaving validation and defaults to core services."""
+        return {key: read() for key, (included, read) in self.fields.items() if included.get()}
+
+
+class Wizard:
+    """Six-step setup flow using the same plan and generation services as CLI."""
+
+    def __init__(self, app) -> None:
+        self.app = app
+        self.studio = app.studio
+        self.step = 0
+        self.selected = None
+        self.plan = None
+        self.result = None
+        self.setup_file = None
+        self.draft = {"contract_version": 1, "blueprint_id": "", "repository_parent": "",
+                      "project": {"name": "", "slug": "", "identifier": "", "version": "0.1.0", "author": "",
+                                  "description": "", "license": "proprietary"}, "targets": [], "options": {},
+                      "git": {"initialize": False, "initial_commit": False}}
+
+    def show(self) -> None:
+        """Render the current step, with standard back and portable setup actions."""
+        self.app.clear("New Project")
+        self.app.current = "New Project"
+        frame = self.app.body
+        steps = ("Blueprint", "Project details", "Platforms and options", "Review plan", "Generate", "Result")
+        ttk.Label(frame, text=f"{self.step + 1} of {len(steps)}  ·  {steps[self.step]}", style="Heading.TLabel").pack(anchor="w", pady=(0, 10))
+        if self.step < 4:
+            bar = ttk.Frame(frame)
+            bar.pack(side="bottom", fill="x", pady=(12, 0))
+            if self.step:
+                ttk.Button(bar, text="Back", command=self.back).pack(side="left", padx=(0, 6))
+            ttk.Button(bar, text="Load setup…", command=self.load_file).pack(side="left")
+        (self.blueprint, self.project, self.options, self.review, self.running, self.finished)[self.step](frame)
+
+    def back(self) -> None:
+        """Save entered values where valid and return to the previous wizard step."""
+        if self.step == 1:
+            self._collect_project()
+        elif self.step == 2:
+            self._collect_options(validate_values=False)
+        self.step = max(0, self.step - 1)
+        self.show()
+
+    def blueprint(self, frame: ttk.Frame) -> None:
+        """Discover currently certified versions directly from the installed library."""
+        chooser = ttk.Combobox(frame, state="readonly", width=60)
+        chooser.pack(anchor="w", fill="x")
+        explanation = ttk.Label(frame, text="Loading available versions…", wraplength=650)
+        explanation.pack(anchor="w", pady=8)
+        advance = ttk.Button(frame, text="Next", state="disabled")
+        advance.pack(anchor="e")
+
+        def show_choices(rows):
+            if not chooser.winfo_exists():
+                return
+            available = [row for row in rows if row["policy_version"] == POLICY]
+            available.sort(key=lambda row: (not bool(row["active"]), row["blueprint_id"]))
+            chooser.configure(values=[f"{row['blueprint_id']} {row['version']}" + (" (active)" if row["active"] else "") for row in available])
+            if not available:
+                explanation.configure(text="Import, verify and certify a blueprint in the Blueprint Library.")
+                return
+            existing = next((index for index, row in enumerate(available) if self.selected and
+                             row["blueprint_id"] == self.selected["blueprint_id"] and row["version"] == self.selected["version"]), 0)
+            chooser.current(existing)
+            explanation.configure(text="Active versions are shown first. You can explicitly choose another certified version.")
+            advance.configure(state="normal", command=lambda: self.choose(available[chooser.current()]))
+
+        self.app.work("Reading installed blueprints", self.studio.library.versions, show_choices,
+                      lambda error: explanation.configure(text=str(error)) if explanation.winfo_exists() else None)
+
+    def choose(self, row: dict) -> None:
+        """Pin one selected version and open its common project fields."""
+        def ready(selected):
+            if self.app.current != "New Project":
+                return
+            if (self.draft.get("blueprint_id"), self.draft.get("blueprint_version")) != (selected["blueprint_id"], selected["version"]):
+                self.draft["options"] = {}
+                self.draft["targets"] = list(selected["manifest"]["target_platforms"])
+            self.selected = selected
+            self.draft.update(blueprint_id=selected["blueprint_id"], blueprint_version=selected["version"], expected_digest=selected["digest"])
+            self.step = 1
+            self.show()
+
+        self.app.work("Reading blueprint schema", lambda: self.studio.library.describe(row["blueprint_id"], row["version"]), ready)
+
+    def project(self, frame: ttk.Frame) -> None:
+        """Gather portable project metadata and the owner-approved parent path."""
+        form = ttk.Frame(frame)
+        form.pack(fill="x")
+        form.columnconfigure(1, weight=1)
+        self.fields = {}
+        for row, key in enumerate((*PROJECT_FIELDS, "repository_parent")):
+            text = self.draft.get(key) if key == "repository_parent" else self.draft["project"][key]
+            if key == "repository_parent" and not text:
+                text = self.app.saved_settings.get("repository_parent", "")
+            value = tk.StringVar(form, value=text)
+            self.fields[key] = value
+            ttk.Label(form, text=LABELS[key]).grid(row=row, column=0, sticky="w", padx=(0, 15), pady=4)
+            if key == "license":
+                item = ttk.Combobox(form, textvariable=value, state="readonly", values=("MIT", "Apache-2.0", "GPL-3.0-only", "proprietary"))
+            else:
+                item = ttk.Entry(form, textvariable=value)
+            item.grid(row=row, column=1, sticky="ew", pady=4)
+            if key == "repository_parent":
+                ttk.Button(form, text="Browse…", command=lambda: self._browse_parent()).grid(row=row, column=2, padx=(5, 0))
+        self.field_error = ttk.Label(form, text="", wraplength=650)
+        self.field_error.grid(row=len(self.fields), column=1, sticky="w", pady=4)
+        ttk.Button(frame, text="Next", command=self._next_project).pack(anchor="e", pady=(8, 0))
+
+    def _browse_parent(self) -> None:
+        selected = filedialog.askdirectory(parent=self.app.root, mustexist=True)
+        if selected:
+            self.fields["repository_parent"].set(selected)
+
+    def _collect_project(self) -> None:
+        self.draft["repository_parent"] = self.fields["repository_parent"].get()
+        self.draft["project"] = {key: self.fields[key].get() for key in PROJECT_FIELDS}
+
+    def _next_project(self) -> None:
+        self._collect_project()
+        try:
+            setup_contract(self.draft)
+            parent = checked_path(Path(self.draft["repository_parent"]))
+            if not parent.is_dir():
+                raise StudioError(2, "repository-parent", "Select an existing directory.")
+        except StudioError as error:
+            self.field_error.configure(text=str(error))
+            return
+        self.step = 2
+        self.show()
+
+    def options(self, frame: ttk.Frame) -> None:
+        """Draw target, Git and blueprint options from the installed manifest and schema."""
+        manifest = self.selected["manifest"]
+        ttk.Label(frame, text="Target platforms", style="Heading.TLabel").pack(anchor="w")
+        targets = ttk.Frame(frame)
+        targets.pack(fill="x", pady=(2, 8))
+        self.targets = {}
+        for platform in manifest["target_platforms"]:
+            enabled = tk.BooleanVar(frame, value=platform in self.draft["targets"])
+            self.targets[platform] = enabled
+            ttk.Checkbutton(targets, text=platform.capitalize(), variable=enabled).pack(side="left", padx=(0, 9))
+        ttk.Label(frame, text="Included features: " + ", ".join(manifest["mandatory_features"]), wraplength=720).pack(anchor="w", pady=(0, 8))
+        controls = self.app.scroll_form(frame)
+        schema = self.selected["schema"]
+        self.form = OptionForm(controls, schema, defaults(schema, self.draft["options"]))
+        self.git = {field: tk.BooleanVar(frame, value=value) for field, value in self.draft["git"].items()}
+        ttk.Checkbutton(frame, text="Initialize local Git repository", variable=self.git["initialize"]).pack(anchor="w", pady=(6, 0))
+        ttk.Checkbutton(frame, text="Create initial commit", variable=self.git["initial_commit"]).pack(anchor="w")
+        self.field_error = ttk.Label(frame, text="", wraplength=650)
+        self.field_error.pack(anchor="w")
+        ttk.Button(frame, text="Review plan", command=self._plan).pack(anchor="e")
+
+    def _collect_options(self, *, validate_values: bool = True) -> None:
+        try:
+            values = self.form.read()
+        except StudioError:
+            if validate_values:
+                raise
+        else:
+            self.draft["options"] = values
+        self.draft["targets"] = [key for key, state in self.targets.items() if state.get()]
+        self.draft["git"] = {name: state.get() for name, state in self.git.items()}
+        if validate_values:
+            setup_contract(self.draft)
+            validate(self.selected["schema"], defaults(self.selected["schema"], self.draft["options"]), section="options")
+
+    def _plan(self) -> None:
+        self.setup_file = None
+        try:
+            self._collect_options()
+        except StudioError as error:
+            self.field_error.configure(text=str(error))
+            return
+
+        def ready(pinned):
+            if self.app.current != "New Project":
+                return
+            self.plan = pinned.describe()
+            self.draft = deepcopy(self.plan["setup"])
+            self.step = 3
+            self.show()
+
+        setup = deepcopy(self.draft)
+        self.app.work("Planning project", lambda: self.studio.generation.plan(setup), ready)
+
+    def review(self, frame: ttk.Frame) -> None:
+        """Show pinned output, exact argv and portable save actions before approval."""
+        ttk.Label(frame, text=self.plan["destination"], wraplength=650).pack(anchor="w", pady=(0, 8))
+        controls = ttk.Frame(frame)
+        controls.pack(side="bottom", fill="x", pady=(8, 0))
+        ttk.Button(controls, text="Save setup…", command=self.save_file).pack(side="left", padx=(0, 6))
+        ttk.Button(controls, text="Save profile…", command=self.save_profile).pack(side="left", padx=(0, 6))
+        ttk.Button(controls, text="Copy CLI command", command=self.copy_command).pack(side="left")
+        ttk.Button(controls, text="Generate…", command=self.generate).pack(side="right")
+        self.app.text(frame, self.plan)
+
+    def save_file(self) -> bool:
+        """Persist the exact reviewed setup to a new JSON file."""
+        output = filedialog.asksaveasfilename(parent=self.app.root, defaultextension=".json", initialfile="setup.json")
+        if not output:
+            return False
+        path = Path(output)
+        try:
+            write_new(path, canonical(self.draft) + b"\n")
+        except (OSError, StudioError) as error:
+            self.app.failure(error)
+            return False
+        self.setup_file = path
+        return True
+
+    def copy_command(self) -> None:
+        """Copy a command referring to the exact saved setup."""
+        if self.setup_file is not None or self.save_file():
+            self.app.copy(config_command(self.studio.data, self.setup_file))
+
+    def save_profile(self) -> None:
+        """Save the current pinned setup as a reusable named profile."""
+        name = simpledialog.askstring("Save profile", "Profile name", parent=self.app.root)
+        if name:
+            setup = deepcopy(self.draft)
+            self.app.work("Saving profile", lambda: self.studio.save_profile(name, setup), lambda _: self.app.status.set("Profile saved"))
+
+    def load_file(self) -> None:
+        """Load a portable setup and validate the exact installed version before editing."""
+        filename = filedialog.askopenfilename(parent=self.app.root, filetypes=[("Setup JSON", "*.json")])
+        if filename:
+            path = Path(filename)
+            self.app.work("Loading setup", lambda: read_json(checked_path(path.absolute())), self.load)
+
+    def load(self, setup: dict) -> None:
+        """Open a setup from disk or a stored profile, keeping digest requirements."""
+        setup_contract(setup)
+
+        def ready(selected):
+            if selected["policy_version"] != POLICY or setup.get("expected_digest", selected["digest"]) != selected["digest"]:
+                raise StudioError(3, "setup-version", "Setup requires its exact currently certified blueprint version.")
+            self.setup_file = None
+            self.selected = selected
+            self.draft = deepcopy(setup)
+            self.draft.update(blueprint_version=selected["version"], expected_digest=selected["digest"])
+            self.step = 1
+            self.show()
+
+        self.app.work("Opening saved setup", lambda: self.studio.library.describe(setup["blueprint_id"], setup.get("blueprint_version")), ready)
+
+    def generate(self) -> None:
+        """Ask for execution approval, then start the shared generator worker."""
+        if not messagebox.askyesno("Generate verified project", "Run the reviewed checks and publish to the new project folder?", parent=self.app.root):
+            return
+        self.step = 4
+        self.show()
+        setup = deepcopy(self.plan["setup"])
+
+        def complete(result):
+            self.result = result
+            self.step = 5
+            self.show()
+
+        def failed(error):
+            self.result = {"status": "blocked" if getattr(error, "code", 0) == 3 else "cancelled" if getattr(error, "code", 0) == 7 else "failed",
+                           "message": str(error), **getattr(error, "data", {})}
+            self.step = 5
+            self.show()
+
+        self.app.start("Generating project", lambda cancel, notify: self.studio.generation.create(
+            setup, allow_execute=True, cancel=cancel, notify=notify, reviewed=self.plan), complete, failed)
+
+    def running(self, frame: ttk.Frame) -> None:
+        """Report that generation is running in the background."""
+        ttk.Label(frame, text="The status bar shows the current step. You can cancel until publication starts.", wraplength=650).pack(anchor="w")
+
+    def finished(self, frame: ttk.Frame) -> None:
+        """Display evidence and provide project and command actions after success."""
+        ready = self.result.get("verification") == "passed" and not self.result.get("publication_pending_recovery") and "status" not in self.result
+        ttk.Label(frame, text="Verified project ready" if ready else self.result.get("status", "failed").capitalize(), style="Heading.TLabel").pack(anchor="w")
+        actions = ttk.Frame(frame)
+        actions.pack(side="bottom", fill="x", pady=(8, 0))
+        if ready:
+            ttk.Button(actions, text="Open project folder", command=lambda: self.app.open_path(Path(self.result["destination"]))).pack(side="left", padx=(0, 7))
+        ttk.Button(actions, text="Copy CLI command", command=self.copy_command).pack(side="left", padx=(0, 7))
+        ttk.Button(actions, text="Back to review", command=lambda: self._return_to_review()).pack(side="left")
+        self.app.text(frame, self.result)
+
+    def _return_to_review(self) -> None:
+        self.step = 3
+        self.show()

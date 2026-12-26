@@ -4,12 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from contextlib import closing, contextmanager
+from functools import lru_cache
 import json
 import os
 from pathlib import Path
 import sqlite3
 import stat
 import tempfile
+from time import monotonic
 
 from .domain import StudioError, canonical, digest, utc_now
 from .filesystem import SOURCE_ROOT, checked_path, file_lock, no_replace
@@ -51,6 +53,26 @@ def sqlite_errors() -> Iterator[None]:
         if code in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED):
             raise StudioError(4, "database-busy", "Database is busy. Retry after the other operation finishes.") from exc
         raise StudioError(5, "database-error", "SQLite operation failed. Run database check and recover from a verified backup if needed.") from exc
+
+
+@lru_cache(maxsize=1)
+def permits_untrusted_schema() -> bool:
+    """Detect SQLite builds that permit built-in JSON checks with trusted_schema off."""
+    # Older supported builds may classify JSON functions as non-innocuous. ABS
+    # uses no registered application functions or loadable SQLite extensions.
+    with closing(sqlite3.connect(":memory:")) as connection:
+        sql = "CREATE TABLE capability (value TEXT CHECK(json_valid(value))) STRICT"
+        connection.execute("PRAGMA trusted_schema=OFF")
+        try:
+            connection.execute(sql)
+            return True
+        except sqlite3.OperationalError:
+            connection.execute("PRAGMA trusted_schema=ON")
+            try:
+                connection.execute(sql)
+            except sqlite3.OperationalError as exc:
+                raise StudioError(3, "sqlite-features", "SQLite must provide built-in JSON and STRICT tables.") from exc
+            return False
 
 
 class Database:
@@ -95,7 +117,8 @@ class Database:
         try:
             connection.row_factory = sqlite3.Row
             connection.execute("PRAGMA foreign_keys=ON")
-            connection.execute("PRAGMA trusted_schema=OFF")
+            if permits_untrusted_schema():
+                connection.execute("PRAGMA trusted_schema=OFF")
             if connection.execute("PRAGMA foreign_keys").fetchone()[0] != 1:
                 raise StudioError(3, "sqlite-features", "SQLite foreign keys are unavailable.")
             return connection
@@ -124,6 +147,13 @@ class Database:
 
     def _validate(self, connection: sqlite3.Connection, *, current: bool = True) -> int:
         version = self._version(connection, current=current)
+        sql = "SELECT type,name,tbl_name,sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY type,name"
+        with closing(sqlite3.connect(":memory:")) as expected:
+            for _, _, _, migration in self._scripts()[:version]:
+                for statement in statements(migration):
+                    expected.execute(statement)
+            if [tuple(row) for row in connection.execute(sql)] != expected.execute(sql).fetchall():
+                raise StudioError(5, "database-schema", "Database objects differ from the approved migration schema.")
         self._integrity(connection)
         if self.check_content:
             self.check_content(connection)
@@ -197,8 +227,18 @@ class Database:
         return {"path": str(self.path), "schema_version": version}
 
     def _copy(self, source: sqlite3.Connection, target: Path, *, current: bool = True) -> None:
+        expires = monotonic() + 5
+
+        def progress(status: int, _remaining: int, _total: int) -> None:
+            nonlocal expires
+            if status == sqlite3.SQLITE_OK:
+                # A large healthy snapshot may take longer than the lock wait.
+                expires = monotonic() + 5
+            elif status in (sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED) and monotonic() >= expires:
+                raise StudioError(4, "database-busy", "Database remained busy during online backup. Retry after the writer finishes.")
+
         with closing(self._open(target, "rw")) as destination:
-            source.backup(destination, pages=256)
+            source.backup(destination, pages=256, progress=progress)
             destination.execute("PRAGMA journal_mode=DELETE")
             self._validate(destination, current=current)
 
@@ -265,13 +305,22 @@ class Database:
                             if not stat.S_ISREG(original.lstat().st_mode):
                                 raise StudioError(5, "restore-path", "Old database files must be regular files.")
                             shutil.copyfile(original, protected / original.name)
-            for suffix in ("-wal", "-shm", "-journal"):
-                sidecar = self.path.with_name(self.path.name + suffix)
-                if sidecar.exists() and protected is None:
-                    raise StudioError(5, "database-journal", "Archive orphaned database journals before restore.")
-                if sidecar.exists():
-                    no_replace(sidecar, protected / (sidecar.name + ".original"))
-            os.replace(temp, self.path)
+            moved = []
+            try:
+                for suffix in ("-wal", "-shm", "-journal"):
+                    sidecar = self.path.with_name(self.path.name + suffix)
+                    checked_path(sidecar, missing=True)
+                    if sidecar.exists():
+                        if protected is None:
+                            raise StudioError(5, "database-journal", "Archive orphaned database journals before restore.")
+                        archived = protected / (sidecar.name + ".original")
+                        no_replace(sidecar, archived)
+                        moved.append((sidecar, archived))
+                os.replace(temp, self.path)
+            except BaseException:
+                for sidecar, archived in reversed(moved):
+                    no_replace(archived, sidecar)
+                raise
         return {"path": str(self.path), "protected": str(protected) if protected else None}
 
 

@@ -3,9 +3,12 @@
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
+import shutil
+import subprocess
 import sys
 import tempfile
 from threading import Barrier, Event
+from time import sleep
 import unittest
 from unittest.mock import patch
 
@@ -132,6 +135,56 @@ class GenerationTests(unittest.TestCase):
             self.assertEqual(sorted(workers.map(publish, [1, 2])), [0, 4])
         self.assertIn((target / "identity").read_text(), {"1", "2"})
 
+    def test_concurrent_generators_publish_once_and_journal_both_outcomes(self):
+        self.activate()
+        gate = Barrier(2)
+
+        def notify(phase):
+            if phase == "Publishing verified project":
+                gate.wait(timeout=20)
+
+        def generate(number):
+            setup = config(self.root, summary=f"Contender {number}", targets=[self.host])
+            try:
+                self.generator.create(setup, allow_execute=True, notify=notify)
+                return 0
+            except StudioError as error:
+                return error.code
+
+        with ThreadPoolExecutor(max_workers=2) as workers:
+            self.assertEqual(sorted(workers.map(generate, [1, 2])), [0, 4])
+        self.assertEqual(sorted(job["status"] for job in self.app.jobs()), ["failed", "succeeded"])
+        self.assertTrue((self.root / "example" / ".abs-provenance.json").is_file())
+        self.assertFalse(list(self.root.glob(".abs-stage-*")))
+
+    def test_git_initial_commit_is_local_and_ignores_user_hooks(self):
+        self.activate()
+        git = shutil.which("git")
+        setup = config(self.root, targets=[self.host])
+        setup["git"] = {"initialize": True, "initial_commit": True}
+        if git is None:
+            with self.assertRaises(StudioError) as absent:
+                self.generator.plan(setup)
+            self.assertEqual(absent.exception.reason, "tool-missing")
+            return
+        local_home = self.root / "git-profile"
+        local_home.mkdir()
+        hooks = local_home / "hooks"
+        hooks.mkdir()
+        forbidden = hooks / "pre-commit"
+        forbidden.write_text("#!/bin/sh\nexit 42\n", encoding="utf-8")
+        forbidden.chmod(0o755)
+        config_path = local_home / ".gitconfig"
+        for key, value in {"user.name": "Disposable Fixture", "user.email": "fixture@example.invalid",
+                           "core.hooksPath": str(hooks)}.items():
+            subprocess.run([git, "config", "--file", str(config_path), key, value], check=True, timeout=15)
+        with patch.dict(os.environ, {"HOME": str(local_home), "USERPROFILE": str(local_home)}):
+            result = self.generator.create(setup, allow_execute=True)
+        repository = Path(result["destination"])
+        head = repository / ".git" / "refs" / "heads" / "main"
+        self.assertTrue(head.is_file())
+        self.assertNotIn('[remote', (repository / ".git" / "config").read_text(encoding="utf-8"))
+
     def test_process_timeout_and_environment(self):
         executable = Path(sys.executable)
         with patch.dict(os.environ, {"ABS_TEST_SECRET": "synthetic-value"}):
@@ -144,3 +197,14 @@ class GenerationTests(unittest.TestCase):
             result = run([str(executable), "-c", "import time; time.sleep(10)"], self.root,
                          environment, seconds=1, cancel=Event())
             self.assertEqual(result.status, "timeout")
+
+    def test_timeout_terminates_descendants(self):
+        executable = Path(sys.executable)
+        sentinel = self.root / "child-survived.txt"
+        child = f"from pathlib import Path; import time; time.sleep(2); Path({str(sentinel)!r}).touch()"
+        script = f"import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', {child!r}]); time.sleep(10)"
+        result = run([str(executable), "-c", script], self.root, clean_environment(self.root, executable),
+                     seconds=1, cancel=Event())
+        self.assertEqual(result.status, "timeout")
+        sleep(2)
+        self.assertFalse(sentinel.exists())

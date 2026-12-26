@@ -40,7 +40,9 @@ def parser() -> Parser:
     root.add_argument("--json", action="store_true", dest="json_mode")
     root.add_argument("--version", action="store_true")
     root_commands = root.add_subparsers(dest="group")
-    root_commands.add_parser("gui", help="Open the desktop interface")
+    gui = root_commands.add_parser("gui", help="Open the desktop interface")
+    gui.add_argument("--smoke", action="store_true")
+    gui.add_argument("--smoke-report", type=Path)
     root_commands.add_parser("doctor", help="Report host and database availability")
     maps = {}
     for group in ("blueprint", "project", "history", "database", "profile", "settings"):
@@ -236,9 +238,11 @@ def main(argv: list[str] | None = None) -> int:
         if args.group == "gui":
             if machine:
                 raise StudioError(2, "gui-json", "Launch the GUI without --json.")
+            if args.smoke and args.data_dir is None:
+                raise StudioError(2, "smoke-data", "Use an explicit disposable --data-dir for a native smoke run.")
             from .gui import launch
 
-            return launch(studio)
+            return launch(studio, smoke=args.smoke, report=args.smoke_report)
         if current_thread() is main_thread():
             previous = signal.signal(signal.SIGINT, lambda *_: cancel.set())
         return _emit(name, _dispatch(studio, args, cancel), None, machine=machine)
@@ -250,6 +254,8 @@ def main(argv: list[str] | None = None) -> int:
         return _emit(name, {}, StudioError(7, "interrupted", "Operation interrupted. Check generation history before retrying."), machine=machine)
     except OSError:
         return _emit(name, {}, StudioError(5, "local-io", "Local I/O failed. Check the selected path, permissions and available disk space."), machine=machine)
+    except Exception:
+        return _emit(name, {}, StudioError(5, "internal-error", "Operation failed internally. Check the database and retry."), machine=machine)
     finally:
         if previous is not None:
             signal.signal(signal.SIGINT, previous)

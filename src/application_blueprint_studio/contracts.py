@@ -23,6 +23,7 @@ SCHEMA_TYPES = {"object", "string", "integer", "number", "boolean", "array"}
 ANNOTATIONS = {"title", "description", "default"}
 OPTION_KEY = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
 SECRET_KEY = re.compile(r"password|secret|credential|api[-_]?key|access[-_]?token|private[-_]?key", re.I)
+VERSION = re.compile(r"(?:0|[1-9][0-9]{0,31})\.(?:0|[1-9][0-9]{0,31})\.(?:0|[1-9][0-9]{0,31})\Z")
 
 
 @lru_cache(maxsize=2)
@@ -171,6 +172,8 @@ def setup_contract(setup: Any) -> dict:
     """Validate shared setup shape and its portable project identifiers."""
     validate(contract("project-setup"), setup, section="setup")
     project = setup["project"]
+    if not VERSION.fullmatch(project["version"]) or ("blueprint_version" in setup and not VERSION.fullmatch(setup["blueprint_version"])):
+        raise StudioError(2, "semantic-version", "Use three bounded numeric semantic version components.")
     portable(project["slug"])
     portable(project["identifier"])
     if keyword.iskeyword(project["identifier"]) or project["identifier"] == "__main__":

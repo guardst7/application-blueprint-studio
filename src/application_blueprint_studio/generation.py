@@ -341,11 +341,15 @@ class Generator:
             return None
 
     def create(self, setup: dict, *, allow_execute: bool, cancel: Event | None = None,
-               notify: Progress = lambda _: None) -> dict:
+               notify: Progress = lambda _: None, reviewed: dict | None = None) -> dict:
         """Stage and verify a certified snapshot and publish only to a new path."""
         if not allow_execute:
             raise StudioError(8, "execution-authorization", "Review the plan and explicitly authorize its required commands.")
         plan = self.plan(setup)
+        if reviewed is not None:
+            current = plan.describe()
+            if any(current[key] != reviewed.get(key) for key in ("setup", "destination", "checks", "prerequisites", "git_executable")):
+                raise StudioError(4, "plan-changed", "The reviewed plan changed. Review the current commands before retrying.")
         cancel = cancel or Event()
         database = self.application.database
         job = uuid4().hex

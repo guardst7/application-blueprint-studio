@@ -44,8 +44,8 @@ def tool_path(executable: str, configured: str | None = None) -> Path:
         if candidate.name.lower() == "pythonw.exe":
             candidate = candidate.with_name("python.exe")
     else:
-        safe_path = os.pathsep.join(str(Path(part)) for part in os.get_exec_path() if Path(part).is_absolute())
-        found = shutil.which(executable, path=safe_path)
+        found = next((candidate for part in os.get_exec_path() if Path(part).is_absolute()
+                      and (candidate := shutil.which(str(Path(part) / executable)))), None)
         if found and Path(found).is_absolute():
             candidate = Path(found)
         else:
@@ -77,7 +77,7 @@ def clean_environment(workspace: Path, executable: Path, *, git_identity: bool =
                     HOME=str(home), USERPROFILE=str(home), APPDATA=str(home), LOCALAPPDATA=str(home),
                     XDG_DATA_HOME=str(home), XDG_CONFIG_HOME=str(home), XDG_CACHE_HOME=str(home),
                     TEMP=str(temp), TMP=str(temp), TMPDIR=str(temp), PYTHONDONTWRITEBYTECODE="1",
-                    PYTHONIOENCODING="utf-8", PYTHONUTF8="1", GIT_CONFIG_NOSYSTEM="1",
+                    PYTHONIOENCODING="utf-8", PYTHONUTF8="1", PYTHONNOUSERSITE="1", GIT_CONFIG_NOSYSTEM="1",
                     GIT_TERMINAL_PROMPT="0", GIT_OPTIONAL_LOCKS="0")
     if not git_identity:
         bindings["GIT_CONFIG_GLOBAL"] = os.devnull

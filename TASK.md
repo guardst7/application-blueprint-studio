@@ -3,9 +3,9 @@ Initial baseline: design ready for implementation; application and real blueprin
 
 | ID | Work package | Exit evidence | Status |
 |---|---|---|---|
-| T00 | Inspect repo, preserve status, confirm project and branch; inventory Python/Tk/SQLite and local prerequisites | baseline, environment, Git plan | NOT STARTED |
-| T01 | Review delivered schemas/DBs, ADRs, contracts; run db verifier; validate JSON schemas; establish app packaging/config | no unresolved contract inconsistencies, tests reproducible | NOT STARTED |
-| T02 | Core domain, errors, services, SQLite repositories, migrations, app-data resolution, backup/recovery | unit + real SQLite negative/integrity tests | NOT STARTED |
+| T00 | Inspect repo, preserve status, confirm project and branch; inventory Python/Tk/SQLite and local prerequisites | baseline, environment, Git plan | COMPLETE |
+| T01 | Review delivered schemas/DBs, ADRs, contracts; run db verifier; validate JSON schemas; establish app packaging/config | no unresolved contract inconsistencies, tests reproducible | IN PROGRESS |
+| T02 | Core domain, errors, services, SQLite repositories, migrations, app-data resolution, backup/recovery | unit + real SQLite negative/integrity tests | IN PROGRESS |
 | T03 | Package parsing, validation, import, inventory, compare/export, certification/activation | fixture round-trip, invalid package, atomic import, immutable snapshot and lifecycle tests | NOT STARTED |
 | T04 | Setup schemas/defaults, declarative planning, template rendering and no-clobber staged publication, recovery/Git | deterministic outputs, failure/cancel and path tests | NOT STARTED |
 | T05 | Verification coordinator/authorization, platform evidence and certification gates | trusted fixture checks, blocked/fail/pass cases; bounded process runner | NOT STARTED |
@@ -18,3 +18,11 @@ Initial baseline: design ready for implementation; application and real blueprin
 
 ## Rules for updating
 Record commands, tool versions, exit codes and evidence paths. Status values: NOT STARTED, IN PROGRESS, BLOCKED, PARTIAL, COMPLETE; mark COMPLETE only with exit evidence. If Windows/Linux verification cannot run in current environment, retain BLOCKED/ PARTIAL and give exact native commands and consequence. No unapproved commits/pushes to remote. Treat the pristine databases as deliverable starting files, not operational fixtures to mutate.
+
+## Implementation evidence
+
+- Baseline was clean `main` at `a0ebd02` in `C:\Repos\application-blueprint-studio`. Local work is on `release-1-implementation`.
+- Windows host uses Python 3.13.3, SQLite 3.49.1 and Tcl/Tk 8.6.15. A real Tk root opened and closed. WSL is unavailable on this host.
+- `py -3.13 db/verify_databases.py` exited 0 and verified both delivered seeds on copies.
+- With `$env:PYTHONPATH='src'`, `py -3.13 -m unittest discover -s tests -v` exited 0 with five repository tests, covering real SQLite lifecycle, maintenance exclusion, migration backup and rollback, corrupt recovery and transaction rollback.
+- Windows testing tools are isolated in `.tools/python-windows` and were installed offline from `.tools/wheels-windows`. Neither directory is tracked.

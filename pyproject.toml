@@ -1,0 +1,20 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "application-blueprint-studio"
+version = "1.0.0"
+description = "Local desktop project generator and immutable blueprint library"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["jsonschema==4.25.1", "Jinja2==3.1.6"]
+
+[project.scripts]
+abs-studio = "application_blueprint_studio.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+application_blueprint_studio = ["resources/schemas/*.json", "resources/migrations/*/*.sql"]

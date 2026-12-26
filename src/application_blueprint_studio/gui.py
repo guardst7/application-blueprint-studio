@@ -21,7 +21,7 @@ from .gui_library import LibraryView
 from .processes import tool_path
 from .wizard import Wizard, config_command
 
-NAVIGATION = ("Home", "Projects", "Blueprint Library", "Setup Profiles", "Generation History", "Settings", "Help")
+NAVIGATION = ("Home", "Projects", "Blueprint Library", "Settings", "Help")
 HEADING = "Application Blueprint Studio"
 
 
@@ -127,7 +127,8 @@ class Desktop:
         if page == "Blueprint Library":
             self.library_view = LibraryView(self)
         else:
-            {"Home": self.overview, "Projects": self.projects, "Setup Profiles": self.profiles, "Generation History": self.history,
+            {"Home": self.overview, "Projects": self.projects, "Blueprint Library": lambda: LibraryView(self),
+             "Generation History": self.history,
              "Settings": self.settings, "Help": self.help}[page]()
 
     def clear(self, title: str) -> None:
@@ -365,6 +366,7 @@ class Desktop:
         bar = ttk.Frame(self.body)
         bar.pack(fill="x", pady=(0, 8))
         ttk.Button(bar, text="New Project", style="Primary.TButton", command=lambda: self.show("New Project")).pack(side="left", padx=(0, 8))
+        ttk.Button(bar, text="Generation History", command=lambda: self.show("Generation History")).pack(side="left")
         ttk.Button(bar, text="Refresh", command=lambda: self.show("Projects")).pack(side="left")
         table = self.table(self.body, ("Project", "Blueprint", "Version", "Status", "Last activity (UTC)"), (200, 160, 90, 120, 180))
         def loaded(items):
@@ -556,6 +558,7 @@ class Desktop:
 
         save_button = ttk.Button(general, text="Save preferences", style="Primary.TButton", command=save, state="disabled")
         save_button.pack(anchor="e", pady=8)
+        ttk.Button(general, text="Manage Setup Profiles", command=lambda: self.show("Setup Profiles")).pack(anchor="w")
         ttk.Label(administration, text="Version 1 package limits: 20,000 entries, 32 MiB per file, 256 MiB uncompressed.", wraplength=690).pack(anchor="w", pady=(8, 0))
         ttk.Label(administration, text="Generation requires approval of reviewed native commands. Certification requires all declared platform evidence.", wraplength=690).pack(anchor="w", pady=(4, 0))
 

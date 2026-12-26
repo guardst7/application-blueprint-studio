@@ -84,10 +84,12 @@ def _check_certificate(connection: sqlite3.Connection, version: dict, package: P
 
 
 def _find(connection: sqlite3.Connection, key: str, version: str | None) -> dict:
-    sql = " AND v.blueprint_key=? AND " + ("v.version_label=?" if version is not None else "a.version_id IS NOT NULL")
-    row = connection.execute(VERSIONS + sql, (key, version) if version is not None else (key,)).fetchone()
+    if version is None:
+        row = connection.execute(VERSIONS + " AND v.blueprint_key=? ORDER BY a.version_id IS NOT NULL DESC, v.imported_at DESC, v.version_id DESC LIMIT 1", (key,)).fetchone()
+    else:
+        row = connection.execute(VERSIONS + " AND v.blueprint_key=? AND v.version_label=?", (key, version)).fetchone()
     if row is None:
-        raise StudioError(3, "version-unavailable", "The requested version is unavailable. Import or activate a blueprint first.")
+        raise StudioError(3, "version-unavailable", "The requested blueprint version is unavailable. Import the blueprint or choose an installed version.")
     return dict(row)
 
 

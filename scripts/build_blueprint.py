@@ -1,4 +1,4 @@
-"""Assemble and verify the independent Tkinter reference as an importable v1 ZIP."""
+"""Assemble and verify the Tkinter reference as an importable v1 ZIP or folder."""
 
 from __future__ import annotations
 
@@ -84,14 +84,20 @@ def entries() -> list[Entry]:
 
 
 def main() -> int:
-    """Validate and write a new ZIP, then reopen it to confirm exact portable fidelity."""
+    """Publish a new portable package and check the result with the importer."""
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--output", type=Path, required=True)
+    cli.add_argument("--format", choices=("zip", "directory"), default="zip")
     args = cli.parse_args()
     package = validate_entries(entries())
-    result = export_package(package, args.output, "zip")
-    if load_package(args.output).digest != package.digest:
+    result = export_package(package, args.output, args.format)
+    published = load_package(args.output)
+    if args.format == "zip" and published.digest != package.digest:
         raise RuntimeError("Published ZIP did not preserve the complete package digest.")
+    if args.format == "directory":
+        if [(entry.path, entry.content) for entry in published.entries] != [(entry.path, entry.content) for entry in package.entries]:
+            raise RuntimeError("Published folder did not preserve the package paths and bytes.")
+        result.update(digest=published.digest, mode_loss=published.digest != package.digest)
     print(json.dumps({**result, "blueprint_id": package.manifest["blueprint_id"],
                       "version": package.manifest["version"], "entries": len(package.entries)}))
     return 0

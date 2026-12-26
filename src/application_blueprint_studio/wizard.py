@@ -118,7 +118,7 @@ class OptionForm:
 
 
 class Wizard:
-    """Six-step setup flow using the same plan and generation services as CLI."""
+    """Short guided setup using the same plan and generation services as CLI."""
 
     def __init__(self, app) -> None:
         self.app = app
@@ -169,16 +169,16 @@ class Wizard:
         def show_choices(rows):
             if not chooser.winfo_exists():
                 return
-            available = [row for row in rows if row["policy_version"] == POLICY]
-            available.sort(key=lambda row: (not bool(row["active"]), row["blueprint_id"]))
-            chooser.configure(values=[f"{row['blueprint_id']} {row['version']}" + (" (active)" if row["active"] else "") for row in available])
+            available = sorted(rows, key=lambda row: (row["blueprint_id"], tuple(map(int, row["version"].split(".")))))
+            chooser.configure(values=[f"{row['blueprint_id']} — {row['version']}" for row in available])
             if not available:
-                explanation.configure(text="Import, verify and certify a blueprint in the Blueprint Library.")
+                explanation.configure(text="Import a blueprint to get started.")
+                ttk.Button(frame, text="Import Blueprint", command=lambda: self.app.show("Blueprint Library")).pack(anchor="w")
                 return
             existing = next((index for index, row in enumerate(available) if self.selected and
                              row["blueprint_id"] == self.selected["blueprint_id"] and row["version"] == self.selected["version"]), 0)
             chooser.current(existing)
-            explanation.configure(text="Active versions are shown first. You can explicitly choose another certified version.")
+            explanation.configure(text="Imported versions are ready to use. Choose a version to configure your project.")
             advance.configure(state="normal", command=lambda: self.choose(available[chooser.current()]))
 
         self.app.work("Reading installed blueprints", self.studio.library.versions, show_choices,
@@ -349,8 +349,8 @@ class Wizard:
         setup_contract(setup)
 
         def ready(selected):
-            if selected["policy_version"] != POLICY or setup.get("expected_digest", selected["digest"]) != selected["digest"]:
-                raise StudioError(3, "setup-version", "Setup requires its exact currently certified blueprint version.")
+            if setup.get("expected_digest", selected["digest"]) != selected["digest"]:
+                raise StudioError(3, "setup-version", "Setup requires its exact installed blueprint version.")
             self.setup_file = None
             self.selected = selected
             self.draft = deepcopy(setup)

@@ -11,17 +11,17 @@ templates/                       # entire generated project tree; required
   src/__PROJECT_ID__/
   tests/
   ...
-examples/                        # certification setups named in manifest; required
+  examples/                        # optional certification setups named in manifest
   default.json
-docs/                            # blueprint architecture and developer docs
-README.md                        # package guide
-LICENSE                          # blueprint distribution license
-CHANGELOG.md                     # changes and incompatibilities
+  docs/                            # optional blueprint architecture and developer docs
+README.md                        # optional package guide
+LICENSE                          # optional blueprint distribution license
+CHANGELOG.md                     # optional changes and incompatibilities
 ```
 Additional verification assets/docs may exist outside templates; they are stored/exported but never copied into generated projects unless present in templates. No dependency cache, Git internals, runtime data or secrets. Directory import and ZIP import use package root directly (no extra wrapper directory); archive entries must use safe POSIX relative paths; no symlinks or unsupported entry types.
 
 ## Manifest contract
-See machine-readable schema and illustrative manifest in docs/examples/. Required identity, version, display name, description/category, target platforms, contract version, explicit mandatory features, declared tools/prerequisites, file rules, verification checks and certification samples. Application does not maintain a duplicate editable metadata copy. Its index is derived from the manifest, checked on import and read. Compatibility v1 means generator supports contract 1, target platforms are supported, runtime prerequisites verified when applicable.
+See machine-readable schema and illustrative manifest in docs/examples/. Required for local use: identity, version, display name, description/category, target platforms, contract version, explicit mandatory features, declared tools/prerequisites, file rules, and generation checks for each declared target. Certification checks and sample setups are optional release-governance inputs. `schema.json` and a nonempty `templates/` tree are required; documentation, examples, README, LICENSE, and CHANGELOG are optional. Application does not maintain a duplicate editable metadata copy. Its index is derived from the manifest, checked on import and read. Compatibility v1 means generator supports contract 1, target platforms are supported, and generation prerequisites are available on the current host.
 
 ### Options schema
 schema.json is a Draft 2020-12 JSON Schema describing only setup.options. It must be an object with properties and additionalProperties:false, clear descriptions, types, defaults where safe, and required fields. GUI supported subset: object groups, boolean, string/text or enum, integer/number, arrays of enumerated values. Constraints such as min/max and pattern enforced by validator; dependencies via declarative JSON Schema, no evaluation of arbitrary code. Reject remote $ref; local references allowed only if bounded and resolved inside schema. Reject unsupported schema/UI keywords that cannot be implemented safely (keep first blueprint simple); GUI/CLI share authoritative validation. Explicitly resolve missing defaults recursively (JSON Schema default itself is annotation); never replace user-supplied false/0/empty or synthesize required values without a documented default. Present validation failures with field paths.

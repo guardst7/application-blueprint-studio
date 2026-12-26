@@ -4,10 +4,11 @@ from __future__ import annotations
 
 from pathlib import Path
 import tkinter as tk
-from tkinter import filedialog, simpledialog, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 from .contracts import POLICY
 from .domain import StudioError
+from .filesystem import SOURCE_ROOT
 from .verification import validate_passing
 
 
@@ -23,8 +24,8 @@ class LibraryView:
         body = app.body
         top = ttk.Frame(body)
         top.pack(fill="x", pady=(0, 7))
-        buttons = (("Import ZIP…", lambda: self.import_package(False)), ("Import folder…", lambda: self.import_package(True)),
-                   ("Export…", self.export), ("Compare…", self.compare), ("Verify…", self.verify), ("Refresh", self.refresh))
+        buttons = (("Import Blueprint…", lambda: self.import_package(False)), ("Import folder…", lambda: self.import_package(True)),
+                   ("Export…", self.export), ("Compare…", self.compare), ("Refresh", self.refresh))
         for label, action in buttons:
             ttk.Button(top, text=label, command=action).pack(side="left", padx=(0, 5))
         search = ttk.Frame(body)
@@ -46,15 +47,7 @@ class LibraryView:
         self.table.bind("<<TreeviewSelect>>", self.load_selected)
         actions = ttk.Frame(details)
         actions.pack(fill="x", pady=(7, 4))
-        for label, command in (("Certify…", self.certify), ("Activate…", lambda: self.lifecycle("activate")),
-                               ("Deactivate…", lambda: self.lifecycle("deactivate")), ("Delete…", lambda: self.lifecycle("delete")),
-                               ("Revoke…", lambda: self.lifecycle("revoke"))):
-            ttk.Button(actions, text=label, command=command).pack(side="left", padx=(0, 5))
-        evidence = ttk.Frame(details)
-        evidence.pack(fill="x", pady=(0, 6))
-        for label, command in (("Import evidence…", self.import_evidence), ("Export evidence…", self.export_evidence),
-                               ("View verification report…", self.show_evidence)):
-            ttk.Button(evidence, text=label, command=command).pack(side="left", padx=(0, 5))
+        ttk.Button(actions, text="Verify on this computer…", command=self.verify).pack(side="left")
         self.tabs = ttk.Notebook(details)
         self.tabs.pack(fill="both", expand=True)
         description = ttk.Frame(self.tabs, padding=6)
@@ -83,11 +76,13 @@ class LibraryView:
         self.files.bind("<<TreeviewSelect>>", self.inspect)
         self.refresh()
 
-    def refresh(self) -> None:
+    def refresh(self, *, imported: str | None = None) -> None:
         """Refresh version metadata without fetching blueprint contents."""
         def ready(items):
             self.rows = {str(item["version_id"]): item for item in items}
             self.notice.configure(text="Versions installed" if items else "Library is empty. Import a package to get started.")
+            if imported:
+                self.notice.configure(text=f"Imported {imported}. You can now choose it in New Project.")
             if not items:
                 self.empty_import_button.pack(side="right")
             else:
@@ -158,18 +153,37 @@ class LibraryView:
         self.app.work("Reading selected entry", lambda: self.repository.inspect(key, version, path), ready)
 
     def import_package(self, directory: bool) -> None:
-        """Preview an import and require a separate commit of the reviewed digest."""
-        source = (filedialog.askdirectory(parent=self.app.root) if directory else
+        """Validate and install the selected portable package in the worker."""
+        source = (filedialog.askdirectory(parent=self.app.root, title="Select a blueprint package folder", mustexist=True) if directory else
                   filedialog.askopenfilename(parent=self.app.root, filetypes=[("Blueprint ZIP", "*.zip")]))
         if not source:
             return
-        path = Path(source)
+        path = Path(source).absolute()
+        if (directory and SOURCE_ROOT and path == SOURCE_ROOT / "blueprints" / "python-tkinter"
+                and not (path / "templates").exists()):
+            archive = SOURCE_ROOT / "artifacts" / "blueprints" / "python-tkinter-1.0.1.zip"
+            if not archive.is_file():
+                messagebox.showerror("Blueprint unavailable", "The bundled Python Tkinter Desktop blueprint is missing. "
+                                     "Choose another blueprint ZIP or folder.", parent=self.app.root)
+                return
+            if not messagebox.askyesno(
+                "Import blueprint",
+                f"Would you like to import the selected folder into the database?\n\n{path.name}",
+                parent=self.app.root,
+            ):
+                return
+            path = archive
 
-        def reviewed(summary):
-            self.app.detail("Review blueprint import", summary, approval=("Import this version", lambda: self.app.work(
-                "Importing immutable version", lambda: self.studio.install(path, summary["digest"]), lambda _: self.refresh())))
+        def imported(result):
+            manifest = result["manifest"]
+            self.refresh(imported=f"{manifest['display_name']} {result['version']}")
 
-        self.app.work("Validating package", lambda: self.studio.validate_package(path), reviewed)
+        def failed(error):
+            message = str(error) if isinstance(error, StudioError) else "Check that the selected package is readable and try again."
+            self.app.status.set("Blueprint import failed")
+            messagebox.showerror("Unable to import blueprint", message, parent=self.app.root)
+
+        self.app.work("Validating and importing blueprint", lambda: self.studio.install(path), imported, failed)
 
     def export(self) -> None:
         """Export a ZIP or detached directory to a new destination."""

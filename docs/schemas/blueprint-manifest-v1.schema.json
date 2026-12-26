@@ -214,8 +214,7 @@
     "mandatory_features",
     "tools",
     "file_rules",
-    "checks",
-    "certification_samples"
+    "checks"
   ],
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",

@@ -316,7 +316,7 @@ class Generator:
     def plan(self, setup: dict) -> Plan:
         """Resolve an active or explicit certified version and plan without mutation."""
         setup_contract(setup)
-        _, package = self.library.snapshot(setup["blueprint_id"], setup.get("blueprint_version"), certified=True)
+        _, package = self.library.snapshot(setup["blueprint_id"], setup.get("blueprint_version"))
         configured = self.application.settings().get("tool_paths", {})
         return build_plan(setup, package, self.application.database.directory, configured)
 

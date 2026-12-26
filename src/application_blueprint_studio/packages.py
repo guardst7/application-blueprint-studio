@@ -22,7 +22,6 @@ MAX_FILE = 32 * 1_048_576
 MAX_TOTAL = 256 * 1_048_576
 MAX_CONTROL = 1_048_576
 MAX_RATIO = 1000
-DOCUMENTS = {"README.md", "LICENSE", "CHANGELOG.md"}
 RESERVED = {".abs-provenance.json", ".abs-setup.json", ".abs-stage.json", ".abs-publication.json"}
 BINARY_ASSETS = {".bin", ".bmp", ".gif", ".ico", ".icns", ".jpg", ".jpeg", ".png", ".webp", ".ttf", ".otf", ".pdf", ".wav"}
 SHELLS = {"cmd", "command", "powershell", "pwsh", "bash", "sh", "zsh", "fish", "dash", "wsl"}
@@ -213,7 +212,7 @@ def _tree(entries: list[Entry] | tuple[Entry, ...]) -> dict[str, Entry]:
 def _check_manifest(manifest: dict, schema: dict, entries: dict[str, Entry], package_digest: str) -> None:
     if not VERSION.fullmatch(manifest["version"]):
         raise StudioError(2, "semantic-version", "Use three bounded numeric semantic version components.")
-    if len(manifest["tools"]) > 32 or len(manifest["checks"]) > 32 or len(manifest["certification_samples"]) > 8:
+    if len(manifest["tools"]) > 32 or len(manifest["checks"]) > 32 or len(manifest.get("certification_samples", [])) > 8:
         raise StudioError(2, "recipe-limit", "Use at most 32 tools and checks and at most eight certification samples.")
     platforms = set(manifest["target_platforms"])
     if platforms - PLATFORMS:
@@ -236,8 +235,8 @@ def _check_manifest(manifest: dict, schema: dict, entries: dict[str, Entry], pac
                for arg in check["argv"]):
             raise StudioError(2, "unsafe-argument", "Checks must use static arguments without shell fragments or expansions.")
         coverage.update((platform, check["phase"]) for platform in command_platforms)
-    if coverage != {(platform, phase) for platform in platforms for phase in ("generation", "certification")}:
-        raise StudioError(2, "recipe-coverage", "Every target needs generation and certification checks.")
+    if not {(platform, "generation") for platform in platforms}.issubset(coverage):
+        raise StudioError(2, "recipe-coverage", "Every target platform needs a generation check.")
     rules = set()
     for rule in manifest["file_rules"]:
         path = rule["path"]
@@ -254,7 +253,7 @@ def _check_manifest(manifest: dict, schema: dict, entries: dict[str, Entry], pac
             checked_template(entry.content, path)
     if any(f"templates/{path}".casefold() in (key.casefold() for key in entries) for path in RESERVED):
         raise StudioError(2, "reserved-output", "Template tree collides with generator-owned metadata.")
-    for path in manifest["certification_samples"]:
+    for path in manifest.get("certification_samples", []):
         portable(path)
         if not path.startswith("examples/") or path not in entries or entries[path].content is None:
             raise StudioError(2, "sample-path", "Certification samples must reference files under examples/.")
@@ -267,11 +266,15 @@ def _check_manifest(manifest: dict, schema: dict, entries: dict[str, Entry], pac
 def validate_entries(entries: list[Entry] | tuple[Entry, ...]) -> Package:
     """Validate a complete exact-byte package assembled from files or the library."""
     tree = _tree(entries)
-    if (not {"blueprint.json", "schema.json", "templates", "examples", "docs", *DOCUMENTS}.issubset(tree)
-            or any(tree[key].content is None for key in {"blueprint.json", "schema.json", *DOCUMENTS})
-            or any(tree[key].content is not None for key in ("templates", "examples", "docs"))
-            or not any(path.startswith("templates/") and entry.content is not None for path, entry in tree.items())):
-        raise StudioError(2, "package-layout", "Package requires controls, a generated tree, examples, docs, README, LICENSE and CHANGELOG.")
+    missing = [name for name in ("blueprint.json", "schema.json") if name not in tree or tree[name].content is None]
+    if missing:
+        names = " and ".join(missing)
+        raise StudioError(2, "package-layout", f"Select the package folder or ZIP with {names} at its root.")
+    if "templates" not in tree or tree["templates"].content is not None:
+        hint = " Build the portable package from this source or import a built copy." if "reference" in tree else ""
+        raise StudioError(2, "package-layout", "The package is missing a templates/ folder." + hint, field="templates")
+    if not any(path.startswith("templates/") and entry.content is not None for path, entry in tree.items()):
+        raise StudioError(2, "package-layout", "The templates/ folder must contain at least one file.", field="templates")
     total = 0
     for path, entry in tree.items():
         if entry.content is None:

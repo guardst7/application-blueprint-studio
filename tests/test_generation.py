@@ -67,7 +67,7 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(set(blocked.exception.data["missing_platforms"]), {"windows", "linux"} - {self.host})
 
     def test_deterministic_generation_and_exclusive_publication(self):
-        self.activate()
+        self.install()
         setup = config(self.root, summary="Accents é and quotes ' \\".strip(), targets=[self.host])
         plan = self.generator.plan(setup)
         self.assertTrue(plan.setup["expected_digest"])

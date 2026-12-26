@@ -40,12 +40,43 @@ class PackageTests(unittest.TestCase):
         with self.assertRaises(StudioError):
             export_package(snapshot, target, "zip")
 
+    def test_generation_package_does_not_require_documentation_or_governance_samples(self):
+        entries = []
+        for entry in fixture():
+            if entry.path in {"README.md", "LICENSE", "CHANGELOG.md", "docs/guide.md", "examples/default.json"}:
+                continue
+            if entry.path == "blueprint.json":
+                import json
+                manifest = json.loads(entry.content)
+                manifest.pop("certification_samples", None)
+                manifest["checks"] = [check for check in manifest["checks"] if check["phase"] == "generation"]
+                from application_blueprint_studio.domain import canonical
+                entry = Entry(entry.path, canonical(manifest))
+            entries.append(entry)
+        package = validate_entries(entries)
+        self.assertEqual(package.manifest["blueprint_id"], "synthetic-contract")
+
     def test_directory_reports_permission_fidelity(self):
         destination = self.root / "exported"
         result = export_package(self.package, destination, "directory")
         copied = load_package(destination)
         self.assertEqual([(e.path, e.content) for e in copied.entries], [(e.path, e.content) for e in self.package.entries])
         self.assertEqual(result["mode_loss"], copied.digest != self.package.digest)
+
+    def test_folder_layout_reports_missing_controls_and_templates(self):
+        source = self.root / "source"
+        source.mkdir()
+        with self.assertRaisesRegex(StudioError, r"blueprint\.json and schema\.json"):
+            load_package(source)
+        for entry in self.package.entries:
+            if entry.path in {"blueprint.json", "schema.json"}:
+                (source / entry.path).write_bytes(entry.content)
+        (source / "reference").mkdir()
+        with self.assertRaisesRegex(StudioError, r"missing a templates/ folder\. Build the portable package"):
+            load_package(source)
+        (source / "templates").mkdir()
+        with self.assertRaisesRegex(StudioError, "must contain at least one file"):
+            load_package(source)
 
     def test_compare_inspect_and_immutable_delete(self):
         self.library.install(self.package)

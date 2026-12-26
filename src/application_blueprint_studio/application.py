@@ -145,8 +145,6 @@ class Studio:
         """Validate and save pinned non-secret metadata independently of project existence."""
         setup_contract(setup)
         version = self.library.describe(setup["blueprint_id"], setup.get("blueprint_version"))
-        if version["policy_version"] != POLICY:
-            raise StudioError(3, "certification-required", "Choose a currently certified version for the profile.")
         resolved = resolve_setup(setup, version["manifest"], version["schema"], version["digest"])
         self.application.save_profile(name, resolved)
         return {"name": name.strip(), "setup": resolved}

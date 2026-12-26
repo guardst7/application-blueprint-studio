@@ -119,12 +119,28 @@ def main() -> None:
                 app.nav[page].invoke()
                 wait(app)
                 assert app.current == page
+            checkout = Path(__file__).resolve().parents[1]
+            source = checkout / "blueprints" / "python-tkinter"
+            app.nav["Blueprint Library"].invoke()
+            wait(app)
+            with patch("application_blueprint_studio.gui_library.filedialog.askdirectory", return_value=str(source)), \
+                    patch("application_blueprint_studio.gui_library.messagebox.askyesno", side_effect=[False, True]) as prompt:
+                child_button(app.body, "Import folder…").invoke()
+                assert [row["blueprint_id"] for row in studio.library.versions()] == ["synthetic-contract"]
+                child_button(app.body, "Import folder…").invoke()
+                wait(app)
+                assert prompt.call_count == 2
+            bundled = studio.validate_package(checkout / "artifacts" / "blueprints" / "python-tkinter-1.0.1.zip")
+            assert studio.library.describe("python-tkinter", "1.0.1")["digest"] == bundled["digest"]
+            assert "Imported Python Tkinter Desktop 1.0.1" in app.library_view.notice.cget("text")
+            assert "New Project" in app.library_view.notice.cget("text")
             root.geometry("900x640")
             root.update()
             assert root.winfo_width() >= 850
             print(canonical({"status": "passed", "platform": sys.platform, "screens": NAVIGATION,
                              "verified": ["recovery", "lazy file preview", "generic option form", "setup and profile",
-                                          "GUI and CLI plan parity", "native generation", "history", "resize"]}).decode())
+                                          "GUI and CLI plan parity", "native generation", "history", "resize",
+                                          "bundled blueprint import from source-folder selection"]}).decode())
         finally:
             root.destroy()
 

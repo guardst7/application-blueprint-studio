@@ -4,6 +4,10 @@ Application Blueprint Studio creates independent starter projects from immutable
 
 ## Run from source
 
+With the project `.venv` set up, double-click **`launch-windows.bat`** on Windows or run **`./launch-linux.sh`** on Linux. Both launchers work from outside the project directory and use the existing environment without requiring activation. Start the Linux launcher from a graphical desktop session.
+
+### One-time environment setup
+
 Use Python 3.12 or later with SQLite 3.38 or later. The desktop also needs Tcl/Tk and a local display. Use a separate Python environment and a wheelhouse prepared on the same platform. The runtime lock is `requirements-runtime.txt`. Native build environments use `requirements-build.txt` instead.
 
 **Windows PowerShell**
@@ -12,9 +16,7 @@ Use Python 3.12 or later with SQLite 3.38 or later. The desktop also needs Tcl/T
 py -3.13 -m venv .venv
 $absPython = '.\.venv\Scripts\python.exe'
 & $absPython -m pip install --no-index --find-links .tools/wheels-windows -r requirements-runtime.txt
-$env:PYTHONPATH = (Resolve-Path src).Path
-& $absPython -m application_blueprint_studio --json doctor
-& $absPython -m application_blueprint_studio gui
+.\launch-windows.bat
 ```
 
 **Linux**
@@ -22,12 +24,10 @@ $env:PYTHONPATH = (Resolve-Path src).Path
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install --no-index --find-links .tools/wheels-linux -r requirements-runtime.txt
-export PYTHONPATH="$PWD/src"
-.venv/bin/python -m application_blueprint_studio --json doctor
-.venv/bin/python -m application_blueprint_studio gui
+./launch-linux.sh
 ```
 
-The GUI can initialize missing databases in **Settings**. In the CLI, run `database initialize --database application --confirm` and `database initialize --database blueprints --confirm`. Prefix CLI commands with `python -m application_blueprint_studio` from the configured source environment or use `abs-studio` from an installed wheel. Use `--data-dir` before the subcommand to select a separate runtime directory. The supplied files in `db/` are seed artifacts.
+On first launch the desktop initializes both databases automatically. It validates existing databases and never recreates an unexpectedly missing established database. For explicit CLI administration, run `database initialize --database application --confirm` or `database initialize --database blueprints --confirm`. For source CLI commands, set `PYTHONPATH` to the absolute path to `src` and run the project `.venv` Python with `-m application_blueprint_studio`. An installed wheel provides `abs-studio`. Use `--data-dir` before the subcommand to select a separate runtime directory. The supplied files in `db/` are seed artifacts.
 
 ## Import and verify the starter
 

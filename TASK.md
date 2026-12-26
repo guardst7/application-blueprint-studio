@@ -15,6 +15,7 @@ Initial baseline: design ready for implementation; application and real blueprin
 | T09 | Build importable blueprint artifact, test generated projects on Windows/Linux, certify/activate on approved evidence | platform report, exact version/digest, license inventory, no false certification | BLOCKED |
 | T10 | Developer kit and independent contract fixture showing discovery without changing core | extension walkthrough and tests, complete documents | COMPLETE |
 | T11 | Build standalone ABS Windows/Linux artifacts; run full release gates and report remaining gaps | packaging, native runtime, full traceability, handoff | BLOCKED |
+| T12 | Add source GUI launchers for Windows and Linux | native launches, startup diagnostics, preserved data, executable Linux script, regression suite | PARTIAL |
 
 ## Rules for updating
 Record commands, tool versions, exit codes and evidence paths. Status values: NOT STARTED, IN PROGRESS, BLOCKED, PARTIAL, COMPLETE; mark COMPLETE only with exit evidence. If Windows/Linux verification cannot run in current environment, retain BLOCKED/ PARTIAL and give exact native commands and consequence. No unapproved commits/pushes to remote. Treat the pristine databases as deliverable starting files, not operational fixtures to mutate.
@@ -34,3 +35,67 @@ Record commands, tool versions, exit codes and evidence paths. Status values: NO
 - `scripts/build_blueprint.py` reproduced the same portable package digest and ZIP bytes. The artifact is `artifacts/blueprints/python-tkinter-1.0.0.zip`. Its package digest is `2b95f8d6a73b0a3fa0f144b8a78df485a4fdffcf1ea27f4b5cbb8c856505e101`.
 - `python scripts/build_abs.py --output dist/windows/abs-studio-1.0.0-verified` produced the Windows archive and Python wheel with native notices and preserved wheel-license paths. The packaged ABS recovery smoke passed with missing and corrupt libraries. A disposable installation of the built wheel initialized `application.db` using bundled SQL and validated the blueprint using its bundled schema. Build evidence and hashes are in `artifacts/evidence/abs-1.0.0-windows-build.json`.
 - Linux CLI without a display, desktop and packaging tests, exact Linux blueprint evidence, and owner review remain required. See `docs/RELEASE-VERIFICATION.md` for commands. The production blueprint is imported only into disposable validation libraries and remains uncertified and inactive.
+
+## T12 launcher evidence
+
+- Added `launch-windows.bat` and `launch-linux.sh`. Updated `README.md`, `TASK.md`, and `HANDOFF.md`. Both wrappers use the documented project `.venv`, run the existing `python -m application_blueprint_studio gui` entry point, and leave data resolution with ABS.
+- Windows native test `$absNative = (Get-Content .tools/native-python-windows.txt).Trim(); & $absNative .tools/check-launcher-windows.py` exited 0. A real ABS window opened and closed with exit 0 both from a disposable project path containing spaces and from a different working directory. Both existing runtime database hashes matched before and after each launch. Missing Python and missing packages displayed help and paused before exit 1. An intentional application startup error paused and preserved exit 2. Evidence is `.tools/launcher-checks-windows.json`. Runtime was Python 3.13.3, SQLite 3.49.1, and Tcl/Tk 8.6.15.
+- This checkout's formerly missing `.venv` was set up once from the pinned local Windows wheels with `pip install --no-index --find-links .tools/wheels-windows -r requirements-runtime.txt`. `pip check` passed. Launching the exact project-root `launch-windows.bat` then opened a visible ABS window and returned 0 on normal close. The test used a disposable application-data path. Evidence is `.tools/launcher-checkout-windows.json`.
+- With `PYTHONPATH` set to `src` and the same Python environment, `python -m unittest discover -s tests -v` passed all 22 tests and `python db/verify_databases.py` passed both seeds, with exit 0 for each. Logs are `.tools/launcher-regression-windows.log` and `.tools/launcher-seeds-windows.log`.
+- `git ls-files --stage -- launch-linux.sh` records mode `100755` (Git 2.55.0.windows.5). The file has LF line endings. With Git for Windows Bash 5.3.15, `sh -n launch-linux.sh` returned 0 and `sh launch-linux.sh` reported the missing Linux `.venv` and returned 1. Native Linux startup, errors, signals, and data preservation remain unverified because the current host has no Linux runtime.
+
+## UI/UX enhancement implementation (2026-12-26)
+
+- Focused implementation commit: `ce1cd82` (`Implement desktop UI and startup redesign`). Pre-existing launcher changes and overlapping README/TASK/HANDOFF work remain outside that commit.
+- Startup lifecycle now uses `.abs-install-state.json` in the runtime data directory. A genuinely fresh directory initializes both independent stores; an `initializing` marker safely resumes only that known interrupted first setup. A `ready` marker plus a missing database fails into recovery and never recreates it. Existing stores are migrated through the existing backed-up migration service and validated. No database schema, ownership, package, or generation contracts changed.
+- The desktop startup runs in its worker queue with visible progress. Startup failures open a recovery screen whose Data Management area remains available. Home and Projects use actual generation-job records because the existing application has no separate saved-project table. New Project remains the existing explicit generation wizard. Blueprint import, profiles, history, settings and help remain reachable. Database functions are under Settings → Administration.
+- Shared ttk styling now provides light/dark palettes and visible primary actions. Empty Home and Library states have direct next steps. Help and the GUI/operations guides describe the actual startup and recovery flow.
+- With `PYTHONPATH=src;.tools/python-windows`, `py -3.13 -m unittest discover -s tests -v` exited 0; all 25 tests passed in 57.938 seconds. The three new startup tests cover fresh initialization and second-launch database-byte preservation, safe resumption from the explicit interrupted marker, and refusal to recreate an established missing database. `py -3.13 db/verify_databases.py` exited 0 for both seed stores. `py -3.13 tests/native_gui.py` exited 0 and exercised all seven destinations, recovery access, import/library inspection, wizard/profile, GUI/CLI plan parity, generation/history, and resize.
+- A real desktop launch with the repository `.venv` and isolated `%TEMP%\abs-ui-review-20261226` data initialized both databases and opened Home. Home and Settings → Administration were visually reviewed; the primary action contrast issue was corrected and rechecked. Screenshots were shown during the session; durable screenshot files have not been archived. Linux desktop verification and owner visual approval remain outstanding.
+- Windows visual review found and fixed the primary action contrast issue. Home and Administration were visually inspected on the actual Tk window. Screenshots were shown during the session; durable screenshot files have not yet been archived.
+
+### Remaining native Linux launcher checks
+
+Run in Bash from the project root on a Linux desktop with the documented `.venv` set up. Record each result with the Linux Python, Tk, SQLite and shell versions.
+
+```bash
+repo="$PWD"
+test -x "$repo/launch-linux.sh" && sh -n "$repo/launch-linux.sh"
+"$repo/.venv/bin/python" -c 'import sys, sqlite3, tkinter; print(sys.version.split()[0], sqlite3.sqlite_version, tkinter.Tcl().call("info", "patchlevel"))'
+scratch=$(mktemp -d)
+project="$scratch/ABS project with spaces"
+mkdir -p "$project/db" "$scratch/Other folder" "$scratch/no-python" "$scratch/no-packages"
+cp -p "$repo/launch-linux.sh" "$project/"
+cp -R "$repo/src" "$repo/docs" "$project/"
+cp -R "$repo/db/migrations" "$project/db/"
+ln -s "$repo/.venv" "$project/.venv"
+
+for database in application blueprints; do
+  PYTHONPATH="$project/src" "$project/.venv/bin/python" -P -m application_blueprint_studio \
+    --data-dir "$scratch/profile/application-blueprint-studio" database initialize --database "$database" --confirm
+done
+sha256sum "$scratch/profile/application-blueprint-studio/"*.db > "$scratch/before.sha256"
+(cd "$project" && XDG_DATA_HOME="$scratch/profile" ./launch-linux.sh); echo "project exit=$?"
+(cd "$scratch/Other folder" && XDG_DATA_HOME="$scratch/profile" "$project/launch-linux.sh"); echo "outside exit=$?"
+sha256sum -c "$scratch/before.sha256"
+
+env -u DISPLAY -u WAYLAND_DISPLAY XDG_DATA_HOME="$scratch/profile" "$project/launch-linux.sh"; echo "display exit=$?"
+cp -p "$repo/launch-linux.sh" "$scratch/no-python/"
+"$scratch/no-python/launch-linux.sh"; echo "missing Python exit=$?"
+cp -p "$repo/launch-linux.sh" "$scratch/no-packages/"
+"$repo/.venv/bin/python" -m venv --without-pip "$scratch/no-packages/.venv"
+"$scratch/no-packages/launch-linux.sh"; echo "missing packages exit=$?"
+
+XDG_DATA_HOME="$scratch/profile" "$project/launch-linux.sh" &
+launcher_pid=$!
+read -r -p 'After the GUI opens, press Enter to test SIGTERM. '
+ps -p "$launcher_pid" -o args=
+kill -TERM "$launcher_pid"
+wait "$launcher_pid"; echo "signal exit=$?"
+sha256sum -c "$scratch/before.sha256"
+
+PYTHONPATH="$repo/src" "$repo/.venv/bin/python" -m unittest discover -s tests -v
+"$repo/.venv/bin/python" db/verify_databases.py
+```
+
+For each normal launch, observe the actual GUI before closing it and confirm exit 0. Expect exit 3 and a display message without a graphical session, exit 1 and a useful message for each missing prerequisite, and exit 143 from Bash after SIGTERM. The PID before SIGTERM should be running Python. Both database hashes and both regression commands should pass.

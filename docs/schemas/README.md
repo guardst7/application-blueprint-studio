@@ -1,0 +1,2 @@
+# Contract schemas
+Draft 2020-12 JSON Schema files are the proposed v1 machine contracts. Validate with a reviewed jsonschema version; check schemas themselves. They validate shape, not all semantic invariants. Package-specific options schema, platform compatibility, paths, render escaping, tool approvals, cross-field identity and certification coverage are enforced by service validation per blueprint specification. Do not dereference these $id URLs over network; identifiers only. Extend by explicit contract version and approved compatibility rules.

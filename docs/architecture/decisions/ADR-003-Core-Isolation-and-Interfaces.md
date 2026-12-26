@@ -1,0 +1,4 @@
+# ADR-003: Independent deterministic engine
+Status: Accepted objectives; proposed implementation mechanisms.
+
+Use Python/Tkinter/ttk, CLI and shared UI-independent services. No self-hosting or blueprint code dependency, no AI requirement. Treat installed blueprints as declarative data with versioned contracts; controlled rendering and subprocesses only after authorization. Missing/corrupt library must not break core startup. Alternative dynamically imported plugins or hardcoded framework-specific forms rejected for coupling, trust and maintenance. Use JSON Schema and a limited strict rendering engine (Jinja2 candidate subject to implementation verification) with explicit rules and escaping. Core generator/CLI/UI must not require a change for ordinary additions. Initial Tkinter-only release; PWA and other frameworks backlog. Reopen only for demonstrated contract extension need and owner approval.

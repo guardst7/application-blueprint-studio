@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "properties": {
+    "initial_theme": {
+      "type": "string",
+      "enum": [
+        "system",
+        "light",
+        "dark"
+      ],
+      "default": "system",
+      "description": "Initial color theme preference."
+    },
+    "include_demo_data": {
+      "type": "boolean",
+      "default": false,
+      "description": "Insert labeled demo records on first use only."
+    }
+  },
+  "required": [
+    "initial_theme",
+    "include_demo_data"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

@@ -1,0 +1,50 @@
+# Headless CLI contract (v1 planned)
+
+Executable name `abs-studio`; source equivalent `python -m application_blueprint_studio`. Explicit `gui` launches Tk. All other commands headless, even without DISPLAY. Use argparse; global `--data-dir PATH`, `--json` and `--version`. All file destinations must be explicit or derived from validated setup. JSON mode never prompts. Standard output one JSON object; diagnostics to stderr (or bounded result diagnostics). Human mode may format same result; destructive/executable operations require explicit flags in both modes.
+
+| Command after abs-studio | Purpose |
+|---|---|
+| gui | desktop interface |
+| doctor | check Python/Tk/SQLite, dirs, database state, external tools; no mutation |
+| blueprint list | available versions, digest, compatibility and lifecycle |
+| blueprint show --id KEY --version VER [--files] | metadata/inventory; no content load for inventory |
+| blueprint inspect --id KEY --version VER --path REL | selected file preview/metadata, bounded |
+| blueprint validate --source PATH | validate directory/ZIP without installation/execution |
+| blueprint import --source PATH | explicit atomic installation, not activation or execution |
+| blueprint export --id KEY --version VER --output PATH [--format directory|zip] | detached portable export, no overwrite |
+| blueprint compare --id KEY --from VER --to VER | file inventory differences; optional selected text diff |
+| blueprint verify --id KEY --version VER --allow-execute | generate sample cases and run authorized verification on current host; record evidence |
+| blueprint certify --id KEY --version VER --confirm | certify only full passing platform/policy evidence; operator identity required (explicit or validated configured identity) |
+| blueprint activate --id KEY --version VER --confirm | select certified version; rollback is same command selecting older certified version |
+| blueprint deactivate --id KEY --confirm | clear active version |
+| blueprint delete --id KEY --version VER --confirm | delete inactive version after confirmation |
+| project plan --config PATH | validate/resolve/dry-run, list output actions and prerequisites |
+| project create --config PATH --allow-execute | stage, render, run baseline required checks, publish no-clobber; Git from setup |
+| history list [--status STATUS] | recent generation jobs |
+| history show --job ID | job details and evidence |
+| database backup --database application|blueprints --output PATH | consistent backup to new path |
+| database restore --database application|blueprints --source PATH --confirm | verified authorized recovery, maintenance lock |
+| database check --database application|blueprints | identity, migrations, integrity, FKs, library checksums |
+| database initialize --database application|blueprints --confirm | explicitly create missing DB; no overwrite |
+
+`--allow-execute` authorizes reviewed required commands in selected blueprint (not arbitrary extra steps, network, installs or remote Git). CLI preflight fails if command missing/incompatible. `--confirm` authorizes named operation; never use implicit yes in JSON mode. Git init/commit only from explicit true values; no global config or remote. No command silently migrates or restores an incompatible DB; ordinary supported numbered migration can occur only with documented maintenance policy/backup and notification, not changing project files.
+
+## Machine response
+All headless commands in JSON mode emit one object:
+```json
+{"contract_version":1,"command":"project plan","status":"succeeded","code":0,"message":"Plan validated","operation_id":null,"data":{},"diagnostics":[]}
+```
+status: succeeded, failed, blocked, cancelled, interrupted. diagnostics array of objects {severity, code, message, field?, path?}; never include secrets. data typed per command and documented with examples in implementation. plan data includes exact version/digest, resolved non-secret setup, destination, ordered file actions, required checks/prerequisites; create data includes job ID, destination, verification status and results. In JSON mode exit code must equal result code, including argument errors; usage/validation errors are actionable.
+
+| Exit | Meaning |
+|---|---|
+| 0 | requested operation completed (for create: published and required host checks passed) |
+| 2 | malformed input, schema/argument/path validation |
+| 3 | unsupported/incompatible/missing prerequisite or blocked verification |
+| 4 | conflict, existing destination/version, busy/locked library |
+| 5 | database/integrity/internal I/O failure |
+| 6 | execution/build/test failed |
+| 7 | cancelled/interrupted (no successful publication claimed) |
+| 8 | authorization missing |
+
+Example: `abs-studio --json project create --config setup.json --allow-execute`. LLM reads result, does not infer success from partial output. Before retrying, consult plan/history and repair error; never automatically overwrite.

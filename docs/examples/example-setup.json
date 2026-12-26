@@ -1,0 +1,27 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "python-tkinter",
+  "blueprint_version": "1.0.0",
+  "repository_parent": "C:\\Repos",
+  "project": {
+    "name": "Example Studio",
+    "slug": "example-studio",
+    "identifier": "example_studio",
+    "version": "0.1.0",
+    "author": "Project Owner",
+    "description": "A generic desktop starter",
+    "license": "MIT"
+  },
+  "targets": [
+    "windows",
+    "linux"
+  ],
+  "options": {
+    "initial_theme": "system",
+    "include_demo_data": false
+  },
+  "git": {
+    "initialize": true,
+    "initial_commit": false
+  }
+}

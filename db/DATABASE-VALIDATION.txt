@@ -1,0 +1,7 @@
+PASS application.db: identity, migration checksum, integrity, representative constraints and rollback
+PASS blueprints.db: identity, migration checksum, integrity, representative constraints and rollback
+
+Validation environment: Linux 3.12.16 SQLite 3.55.0
+
+PASS both databases reconstructed in a new directory; schema and migration checksums matched delivered originals.
+PASS Draft 2020-12 schemas and illustrative setup/manifest/options examples (jsonschema).

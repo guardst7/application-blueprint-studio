@@ -4,22 +4,23 @@ from application_blueprint_studio.domain import canonical
 from application_blueprint_studio.packages import Entry
 
 
-def config(parent="__ABS_TEST_ROOT__", *, summary="A test project", slug="example", options=None):
+def config(parent="__ABS_TEST_ROOT__", *, summary="A test project", slug="example", options=None, targets=None):
     return {"contract_version": 1, "blueprint_id": "synthetic-contract", "repository_parent": str(parent),
             "project": {"name": "Fixture Project", "slug": slug, "identifier": "fixture_app", "version": "0.1.0",
                         "author": "Fixture", "description": summary, "license": "MIT"},
-            "targets": ["windows", "linux"], "options": options or {},
+            "targets": targets or ["windows", "linux"], "options": options or {},
             "git": {"initialize": False, "initial_commit": False}}
 
 
-def fixture(version="1.0.0", *, manifest_update=None, schema_update=None):
+def fixture(version="1.0.0", *, manifest_update=None, schema_update=None, targets=None):
+    targets = targets or ["windows", "linux"]
     manifest = {"contract_version": 1, "blueprint_id": "synthetic-contract", "version": version,
                 "display_name": "Synthetic Contract", "description": "Fixture for engine regression tests",
-                "category": "test", "target_platforms": ["windows", "linux"], "mandatory_features": ["sample"],
+                "category": "test", "target_platforms": targets, "mandatory_features": ["sample"],
                 "tools": [{"id": "python", "executable": "python", "requirement": "Python 3.12+"}],
                 "file_rules": [{"path": "__PROJECT_ID__/sample.py", "mode": "render"},
                                {"path": "variant.txt", "mode": "copy", "when_option": {"key": "demo", "equals": True}}],
-                "checks": [{"id": phase, "phase": phase, "platforms": ["windows", "linux"], "tool": "python",
+                "checks": [{"id": phase, "phase": phase, "platforms": targets, "tool": "python",
                             "argv": ["check.py"], "cwd": ".", "timeout_seconds": 15}
                            for phase in ("generation", "certification")],
                 "certification_samples": ["examples/default.json"]}
@@ -29,7 +30,7 @@ def fixture(version="1.0.0", *, manifest_update=None, schema_update=None):
     manifest.update(manifest_update or {})
     schema.update(schema_update or {})
     return [Entry("blueprint.json", canonical(manifest)), Entry("schema.json", canonical(schema)),
-            Entry("docs/guide.md", b"synthetic fixture\n"), Entry("examples/default.json", canonical(config())),
+            Entry("docs/guide.md", b"synthetic fixture\n"), Entry("examples/default.json", canonical(config(targets=targets))),
             Entry("README.md", b"Fixture\r\n"), Entry("CHANGELOG.md", b"Fixture\n"), Entry("LICENSE", b"Fixture\n"),
             Entry("templates/.gitignore", b"__pycache__/\r\n"), Entry("templates/icon.bin", b"\x00\xff\r\n", 0o640),
             Entry("templates/empty", None), Entry("templates/variant.txt", b"variant\n"),

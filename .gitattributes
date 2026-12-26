@@ -1,3 +1,5 @@
 db/migrations/**/*.sql text eol=lf
 *.py text eol=lf
 *.json text eol=lf
+blueprints/python-tkinter/reference/launch-linux.sh text eol=lf
+blueprints/python-tkinter/reference/launch-windows.bat text eol=crlf

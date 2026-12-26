@@ -2,10 +2,18 @@
 
 A practical desktop starter with a local record library.
 
-Requires Python 3.12 or later with Tcl/Tk and SQLite 3.38 or later. On Linux, use a desktop session and a Python installation with its distribution's Tk component. Source runs use the standard library. Run these commands from the project root on Windows PowerShell or a Linux shell.
+## Launch the app
+
+- **Windows:** Double-click `launch-windows.bat` in File Explorer.
+- **Linux:** Run `./launch-linux.sh` from the project folder in a desktop session. If a folder transfer stripped its executable permission, run `chmod +x launch-linux.sh` once.
+
+Both launchers use the project's `.venv` if it has a Python interpreter for the current platform. Otherwise they use `python.exe` on Windows or `python3` on Linux from `PATH`. You need Python 3.12 or later with Tcl/Tk and SQLite 3.38 or later. On Windows, select Tcl/Tk and add Python to `PATH` when setting up Python. On Linux, install your distribution's Python Tk component if it is missing. Source runs use only the standard library.
+
+## Run checks
+
+Run these commands from the project folder.
 
 ```text
-python scripts/run.py
 python scripts/headless_check.py
 python scripts/smoke_gui.py
 ```

@@ -73,8 +73,11 @@ def entries() -> list[Entry]:
         if relative.as_posix() == "LICENSE":
             continue
         mapped = "/".join("__PROJECT_ID__" if component == "studio_starter" else component for component in relative.parts)
-        content = transform(relative.as_posix(), read_source(path).decode("utf-8")).encode("utf-8")
-        items.append(Entry(f"templates/{mapped}", content, 0o644))
+        text = transform(relative.as_posix(), read_source(path).decode("utf-8"))
+        if mapped == "launch-windows.bat":
+            text = text.replace("\n", "\r\n")
+        mode = 0o755 if mapped == "launch-linux.sh" else 0o644
+        items.append(Entry(f"templates/{mapped}", text.encode("utf-8"), mode))
     items.append(Entry("templates/LICENSE", license_template().encode("utf-8"), 0o644))
     items.append(Entry("templates/docs/DEMO-DATA.md", b"# Demo record\n\nThe labeled example is created only on the first launch. Open Data to edit or delete it.\n", 0o644))
     return items

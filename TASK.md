@@ -1,4 +1,14 @@
 # Implementation plan and tracker
+
+## Python Tkinter Desktop launcher correction
+
+- Version `1.0.1` adds `launch-windows.bat` and `launch-linux.sh` at the generated project root. Both call the existing `scripts/run.py`. The builder records Linux mode `0755` and writes Windows batch files with CRLF. The existing `1.0.0` ZIP retained SHA-256 `7bed0249341d4b29bb0cdee385de0711643fa7e662047d7ed6659ca2c78031cb`.
+- `artifacts/blueprints/python-tkinter-1.0.1.zip` has package digest `f49b7a17179b72825afa58e8f9a720f00da144ab7b28e351cf94bd6ac94adec0`. On Windows, `.tools/check-tkinter-launchers.py` verified ZIP export and reimport, launcher bytes and Linux mode, and actual generation with five passing starter tests. Native Windows batch launches from another directory passed using system Python and `.venv`. Missing Python, missing Tcl/Tk, and an application startup error each displayed diagnostics and paused. Python 3.13.3, Tcl/Tk 8.6.15, and SQLite 3.49.1 were used.
+- `C:\Repos\my-test-bp-project-1` received the two launchers and README instructions in local commit `939e5d3`. Its Windows batch launcher passed the native smoke check using a disposable data directory.
+- Full ABS suite, 27 tests, and `tests/native_gui.py` passed on Windows. Linux mode is stored in Git and the ZIP. Git Bash passed syntax and missing-Python checks. Native Linux startup remains unverified because WSL and a Linux desktop are unavailable here.
+
+## Release 1 work tracker
+
 Initial baseline: design ready for implementation; application and real blueprint not implemented. Complete tasks in dependency order. One coherent pass with testing and checkpoints; stop only on material blockers or decisions. Do not spend compute on backlog.
 
 | ID | Work package | Exit evidence | Status |

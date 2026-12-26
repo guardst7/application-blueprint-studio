@@ -1,7 +1,7 @@
 {
   "contract_version": 1,
   "blueprint_id": "python-tkinter",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "display_name": "Python Tkinter Desktop",
   "description": "Independent desktop starter with local SQLite records, themes and diagnostics.",
   "category": "desktop",

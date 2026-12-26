@@ -1,4 +1,7 @@
 # Handoff
+
+The Python Tkinter Desktop launcher correction ships in `artifacts/blueprints/python-tkinter-1.0.1.zip`. Import and select version `1.0.1` for both launchers. The existing generated project has the same launchers in its local commit `939e5d3`. See `TASK.md` for the Windows verification and the outstanding native Linux check.
+
 ## Current state
 Release 1 work is on local branch `release-1-implementation` from clean `main` at `a0ebd02`. The SQLite checkpoint is `da1441f`, the package/library checkpoint is `9eb5263`, and generation, verification and CLI are in `85f81f2`. The desktop, independent starter and native distribution scripts extend those checkpoints. Both seed checks and 22 runtime tests pass on Windows. The desktop integration script exercised real Tk controls and the GUI and CLI produced the same pinned plan.
 

@@ -31,7 +31,7 @@ On first launch the desktop initializes both databases automatically. It validat
 
 ## Import and verify the starter
 
-The [Python Tkinter Desktop blueprint](artifacts/blueprints/python-tkinter-1.0.0.zip) is provided as an importable package. Review `blueprint validate --source PATH_TO_ZIP`, then run `blueprint import --source PATH_TO_ZIP`. Use `blueprint verify --id python-tkinter --version 1.0.0 --plan` to review all current-host commands. The reviewed native checks require `--allow-execute` and the build-tool environment. Certification and activation are separate owner approvals after both native hosts pass.
+The [Python Tkinter Desktop blueprint](artifacts/blueprints/python-tkinter-1.0.1.zip) is provided as an importable package. Review `blueprint validate --source PATH_TO_ZIP`, then run `blueprint import --source PATH_TO_ZIP`. Use `blueprint verify --id python-tkinter --version 1.0.1 --plan` to review all current-host commands. The reviewed native checks require `--allow-execute` and the build-tool environment. Certification and activation are separate owner approvals after both native hosts pass.
 
 Generated projects live outside ABS source and runtime data. Save the exact wizard plan as JSON for equivalent CLI generation. Use `project plan --config setup.json`, review the results, then use `project create --config setup.json --allow-execute`.
 

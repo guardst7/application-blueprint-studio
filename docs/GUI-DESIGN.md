@@ -4,13 +4,16 @@
 Practical desktop workspace, native controls and responsive/resizable layouts. No browser dependency, no decorative controls without behavior. Reuse common component styles, menus, keyboard shortcuts, accessible labels, status text, visible focus, scrollable content and sensible DPI support. English interface. Support light/dark/system preference; system detection is best effort with explicit fallback. GUI never runs SQL, long build work or blocking process waits on Tk main thread.
 
 ## Navigation
-- Home: New Project, recent generation outcomes, blueprint library availability; if no installed blueprint, actionable import instruction.
-- New Project: multi-step wizard (below).
+- Home: prominent New Project and Blueprint Library actions, plus recent real generation records and actionable empty states.
+- Projects: generated project records backed by existing generation history; open the available output or inspect its exact result.
+- New Project: prominent action that opens the multi-step wizard (below), not a duplicate sidebar destination.
 - Blueprint Library: list identity/version, status, platform, compatibility; filter/search; default version and certification/evidence; file tree/lazy content preview; compare; import/export; verify/certify/activate/deactivate/delete.
 - Setup Profiles: reusable non-secret setup metadata, open/save/export/delete with confirmation.
 - Generation History: filters, job details, result, diagnostic output, project location, copy exact command/provenance; show unavailable path rather than recreate.
-- Settings: data/project paths, style, explicit limits and verification options, backup/restore; no changes silently affect existing projects.
-- Help/About: version, licenses, runtime info, developer docs, copy diagnostics without secrets.
+- Settings: General preferences and a separate Administration area for database status, integrity, backup, restore, explicit initialization, migrations and runtime diagnostics.
+- Help: concise workflow and recovery guidance, version, licenses and developer documentation.
+
+At first launch, the application lifecycle initializes both databases only after establishing a fresh data directory. A durable initialization marker permits safe continuation after an interrupted setup. Established data directories with a missing database open recovery and never receive a silent replacement. Startup work runs asynchronously while the window displays a short progress state.
 
 ## Wizard
 | Step | Data/actions |

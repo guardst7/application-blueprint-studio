@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 from pathlib import Path
 import sqlite3
 import sys
+import tempfile
 
 from . import __version__
 from .contracts import POLICY, resolve_setup, setup_contract
@@ -30,6 +33,66 @@ class Studio:
         self.library = BlueprintRepository(self.databases["blueprints"])
         self.generation = Generator(self.application, self.library)
         self.verification = Verification(self.application, self.library)
+
+    def startup(self) -> dict:
+        """Initialize only a positively identified new data directory and validate both stores.
+
+        A small state file distinguishes an interrupted first initialization from an
+        established installation. Existing contents are always validated before they
+        are reused; a completed installation with a missing database fails closed.
+        """
+        marker = self.data / ".abs-install-state.json"
+        checked_path(self.data, missing=True)
+        exists = self.data.exists()
+        if not exists:
+            self.data.mkdir(mode=0o700, parents=True)
+            fresh = True
+        else:
+            if not self.data.is_dir():
+                raise StudioError(5, "data-directory", "The application data location is not a directory.")
+            fresh = not any(self.data.iterdir())
+
+        state = None
+        if marker.exists():
+            checked_path(marker)
+            try:
+                value = json.loads(marker.read_text(encoding="utf-8"))
+                if value.get("format") != 1 or value.get("state") not in {"initializing", "ready"}:
+                    raise ValueError("invalid install state")
+                state = value["state"]
+            except (OSError, ValueError, AttributeError, json.JSONDecodeError) as exc:
+                raise StudioError(5, "startup-state", "Startup state is unreadable. Preserve this data directory and use recovery.") from exc
+        elif fresh:
+            write_new(marker, b'{"format":1,"state":"initializing"}\n')
+            state = "initializing"
+        else:
+            raise StudioError(5, "startup-ambiguous", "This data directory has no startup record. Check both databases in Settings > Administration > Data Management.")
+
+        if state == "ready":
+            for database in self.databases.values():
+                if not database.path.exists():
+                    raise StudioError(5, "database-missing", f"{database.name}.db is missing from an established data directory. Restore it from a verified backup.")
+                database.migrate()
+            return {"initialized": False, "databases": [db.name for db in self.databases.values()]}
+
+        # The initializing marker is written before either database. Retry only this
+        # known incomplete setup, validating every surviving database before work.
+        for database in self.databases.values():
+            if database.path.exists():
+                database.migrate()
+            else:
+                database.initialize()
+        fd, filename = tempfile.mkstemp(prefix=".abs-install-state-", dir=self.data)
+        temporary = Path(filename)
+        try:
+            with os.fdopen(fd, "wb") as output:
+                output.write(b'{"format":1,"state":"ready"}\n')
+                output.flush()
+                os.fsync(output.fileno())
+            os.replace(temporary, marker)
+        finally:
+            temporary.unlink(missing_ok=True)
+        return {"initialized": True, "databases": [db.name for db in self.databases.values()]}
 
     def doctor(self) -> dict:
         """Report runtime capabilities and individual database health without writes."""

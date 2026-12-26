@@ -21,7 +21,7 @@ from .gui_library import LibraryView
 from .processes import tool_path
 from .wizard import Wizard, config_command
 
-NAVIGATION = ("Overview", "New Project", "Blueprint Library", "Setup Profiles", "Generation History", "Settings", "Help")
+NAVIGATION = ("Home", "Projects", "Blueprint Library", "Setup Profiles", "Generation History", "Settings", "Help")
 HEADING = "Application Blueprint Studio"
 
 
@@ -36,7 +36,7 @@ class Desktop:
         self.busy = False
         self.closing = False
         self.cancel = Event()
-        self.current = "Overview"
+        self.current = "Home"
         self.palette = {}
         self.root.title(HEADING)
         self.root.geometry("1130x740")
@@ -47,7 +47,7 @@ class Desktop:
         self.root.rowconfigure(1, weight=1)
         self.apply_theme("system")
         ttk.Label(root, text=HEADING, style="Brand.TLabel", padding=(16, 12)).grid(row=0, column=0, columnspan=2, sticky="ew")
-        nav = ttk.Frame(root, padding=(10, 10, 8, 10))
+        nav = ttk.Frame(root, padding=(12, 12, 10, 10), style="Sidebar.TFrame")
         nav.grid(row=1, column=0, sticky="nsw")
         nav.columnconfigure(0, weight=1)
         self.nav = {}
@@ -64,43 +64,53 @@ class Desktop:
         menu.add_command(label="Exit", command=self.close)
         root.configure(menu=menu)
         root.bind("<Control-q>", lambda _: self.close())
-        self.view = ttk.Frame(root, padding=(14, 10, 18, 10))
+        self.view = ttk.Frame(root, padding=(24, 18, 24, 16))
         self.view.grid(row=1, column=1, sticky="nsew")
         footer = ttk.Frame(root, padding=(12, 6))
         footer.grid(row=2, column=0, columnspan=2, sticky="ew")
         self.status = tk.StringVar(root, value="Ready")
         ttk.Label(footer, textvariable=self.status, wraplength=760).pack(side="left", fill="x", expand=True)
         self.cancel_button = ttk.Button(footer, text="Cancel work", state="disabled", command=self.request_cancel)
-        self.cancel_button.pack(side="right")
+        # Shown only while an operation is active.
         self.wizard = Wizard(self)
         self.root.after(40, self.poll)
         if initial:
-            self.show("Overview")
+            self.show("Home")
 
     def apply_theme(self, preference: str) -> None:
         """Apply an accessible light or dark palette, with a native system fallback."""
         style = ttk.Style(self.root)
         if preference == "dark":
-            colors = dict(background="#222932", text="#eef4fb", field="#2c3744", accent="#376797")
+            colors = dict(background="#171c24", text="#edf2f7", field="#232b36", accent="#3976aa",
+                          muted="#aab6c4", border="#394453", sidebar="#11161d")
         else:
-            colors = dict(background="#f6f8fa", text="#192632", field="#fff", accent="#225782")
+            colors = dict(background="#f5f7fa", text="#1c2835", field="#ffffff", accent="#1769aa",
+                          muted="#596979", border="#d5dde6", sidebar="#eaf0f6")
         styles = style.theme_names()
         native = next((name for name in ("vista", "xpnative", "default") if name in styles), "clam")
-        style.theme_use(native if preference == "system" else "clam")
+        # The clam theme honors the shared foreground/background and focus tokens
+        # consistently; native themes can silently discard ttk button colors.
+        style.theme_use("clam")
         self.palette = colors
         style.configure("TFrame", background=colors["background"])
+        style.configure("Sidebar.TFrame", background=colors["sidebar"])
         style.configure("TLabel", background=colors["background"], foreground=colors["text"])
         style.configure("Brand.TLabel", font=("TkDefaultFont", 18, "bold"))
         style.configure("View.TLabel", font=("TkDefaultFont", 16, "bold"))
         style.configure("Heading.TLabel", font=("TkDefaultFont", 11, "bold"))
+        style.configure("Muted.TLabel", foreground=colors["muted"])
+        style.configure("Primary.TButton", padding=(12, 8), foreground="white", background=colors["accent"], font=("TkDefaultFont", 10, "bold"))
+        style.map("Primary.TButton", foreground=[("disabled", colors["muted"]), ("!disabled", "white")],
+                  background=[("disabled", colors["sidebar"]), ("active", colors["accent"]), ("!disabled", colors["accent"])])
         style.configure("TButton", padding=(9, 4), foreground=colors["text"], background=colors["field"])
         style.configure("Navigation.TButton", anchor="w", padding=(10, 7))
         style.configure("TCheckbutton", background=colors["background"], foreground=colors["text"])
         style.configure("Treeview", background=colors["field"], foreground=colors["text"], fieldbackground=colors["field"])
-        style.configure("Treeview.Heading", background=colors["background"], foreground=colors["text"])
+        style.configure("Treeview.Heading", background=colors["sidebar"], foreground=colors["text"], padding=(7, 6))
         style.map("Treeview", background=[("selected", colors["accent"])], foreground=[("selected", "white")])
         style.map("TButton", background=[("active", colors["accent"])], foreground=[("active", "white")])
         style.configure("TEntry", fieldbackground=colors["field"], foreground=colors["text"])
+        style.configure("TCombobox", fieldbackground=colors["field"], foreground=colors["text"])
         style.configure("TLabelframe", background=colors["background"], foreground=colors["text"])
         style.configure("TLabelframe.Label", background=colors["background"], foreground=colors["text"])
         self.root.configure(background=colors["background"])
@@ -117,7 +127,7 @@ class Desktop:
         if page == "Blueprint Library":
             self.library_view = LibraryView(self)
         else:
-            {"Overview": self.overview, "Setup Profiles": self.profiles, "Generation History": self.history,
+            {"Home": self.overview, "Projects": self.projects, "Setup Profiles": self.profiles, "Generation History": self.history,
              "Settings": self.settings, "Help": self.help}[page]()
 
     def clear(self, title: str) -> None:
@@ -229,6 +239,7 @@ class Desktop:
         current_cancel = self.cancel
         self.status.set(label)
         self.cancel_button.configure(state="normal" if cancellable else "disabled")
+        self.cancel_button.pack(side="right")
         for button in self.nav.values():
             button.configure(state="disabled")
 
@@ -261,6 +272,7 @@ class Desktop:
             for button in self.nav.values():
                 button.configure(state="normal")
             self.cancel_button.configure(state="disabled")
+            self.cancel_button.pack_forget()
             if self.closing:
                 self.root.destroy()
                 return
@@ -309,40 +321,60 @@ class Desktop:
         return name.strip() if name and name.strip() else None
 
     def overview(self) -> None:
-        """Show separate database availability and latest generation outcomes."""
+        """Offer the primary project actions and show real recent generation records."""
         controls = ttk.Frame(self.body)
         controls.pack(fill="x", pady=(0, 9))
-        ttk.Button(controls, text="New Project", command=lambda: self.show("New Project")).pack(side="left", padx=(0, 7))
-        ttk.Button(controls, text="Blueprint Library", command=lambda: self.show("Blueprint Library")).pack(side="left", padx=(0, 7))
-        ttk.Button(controls, text="Database recovery", command=lambda: self.show("Settings")).pack(side="left")
-        availability = ttk.Frame(self.body)
-        availability.pack(fill="x", pady=(6, 12))
-        table = self.table(self.body, ("Project", "Blueprint", "Status", "Updated (UTC)"), (240, 160, 115, 175))
+        intro = ttk.Frame(self.body)
+        intro.pack(fill="x", pady=(0, 20))
+        ttk.Label(intro, text="Build your next application", style="Heading.TLabel").pack(anchor="w")
+        ttk.Label(intro, text="Start from a verified blueprint or continue with a project you already generated.", style="Muted.TLabel", wraplength=720).pack(anchor="w", pady=(4, 12))
+        ttk.Button(controls, text="New Project", style="Primary.TButton", command=lambda: self.show("New Project")).pack(side="left", padx=(0, 8))
+        ttk.Button(controls, text="Browse Blueprints", command=lambda: self.show("Blueprint Library")).pack(side="left")
+        section = ttk.Frame(self.body)
+        section.pack(fill="x", pady=(8, 7))
+        ttk.Label(section, text="Recent projects", style="Heading.TLabel").pack(side="left")
+        ttk.Button(section, text="View all", command=lambda: self.show("Projects")).pack(side="right")
+        recent = ttk.Frame(self.body)
+        recent.pack(fill="both", expand=True)
+        table = self.table(recent, ("Project", "Blueprint", "Status", "Last activity (UTC)"), (240, 170, 120, 185))
 
         def fetch():
-            doctor = self.studio.doctor()
-            jobs, settings = [], {}
-            if doctor["databases"]["application"]["status"] == "available":
-                settings = self.studio.application.settings()
-                self.studio.generation.recover()
-                jobs = self.studio.application.jobs()[:12]
-            return doctor, jobs, settings
+            settings = self.studio.application.settings()
+            self.studio.generation.recover()
+            return self.studio.application.jobs()[:8], settings
 
         def ready(result):
-            doctor, jobs, self.saved_settings = result
+            jobs, self.saved_settings = result
             self.apply_theme(self.saved_settings.get("theme", "system"))
-            for name, item in doctor["databases"].items():
-                label = "Operational database" if name == "application" else "Blueprint library"
-                status = "Available" if item["status"] == "available" else item["message"]
-                ttk.Label(availability, text=f"{label}  ·  {status}", wraplength=720).pack(anchor="w", pady=2)
             for job in jobs:
                 table.insert("", "end", iid=job["job_id"], values=(Path(job["destination_path"]).name,
                              job["blueprint_key"], job["status"], job["updated_at"][:19]))
             if not jobs:
-                ttk.Label(availability, text="No generation history. Import a blueprint to get started.").pack(anchor="w", pady=(6, 0))
+                table.master.destroy()
+                empty = ttk.Frame(recent, padding=(18, 18), style="Sidebar.TFrame")
+                empty.pack(fill="x", anchor="n")
+                ttk.Label(empty, text="No projects yet", style="Heading.TLabel").pack(anchor="w")
+                ttk.Label(empty, text="Import a blueprint, then create a project from a certified version.", style="Muted.TLabel").pack(anchor="w", pady=(4, 10))
+                ttk.Button(empty, text="Browse Blueprints", command=lambda: self.show("Blueprint Library")).pack(anchor="w")
 
         table.bind("<Double-1>", lambda _: self.show_job(table.selection()[0]) if table.selection() else None)
         self.work("Checking workspace", fetch, ready)
+
+    def projects(self) -> None:
+        """List real generated project records and expose supported open/details actions."""
+        bar = ttk.Frame(self.body)
+        bar.pack(fill="x", pady=(0, 8))
+        ttk.Button(bar, text="New Project", style="Primary.TButton", command=lambda: self.show("New Project")).pack(side="left", padx=(0, 8))
+        ttk.Button(bar, text="Refresh", command=lambda: self.show("Projects")).pack(side="left")
+        table = self.table(self.body, ("Project", "Blueprint", "Version", "Status", "Last activity (UTC)"), (200, 160, 90, 120, 180))
+        def loaded(items):
+            for item in items:
+                table.insert("", "end", iid=item["job_id"], values=(Path(item["destination_path"]).name,
+                    item["blueprint_key"], item["blueprint_version"], item["status"], item["updated_at"][:19]))
+            if not items:
+                ttk.Label(self.body, text="No generated projects yet. Create a project from an available blueprint.", style="Muted.TLabel").pack(anchor="w", pady=10)
+        table.bind("<Double-1>", lambda _: self.show_job(table.selection()[0]) if table.selection() else None)
+        self.work("Reading projects", self.studio.application.jobs, loaded)
 
     def profiles(self) -> None:
         """Open, export and explicitly delete named setups."""
@@ -447,10 +479,19 @@ class Desktop:
         self.work("Reading job evidence", lambda: self.studio.history(job), ready)
 
     def settings(self) -> None:
-        """Expose verified database maintenance and persisted local preferences."""
+        """Separate ordinary preferences from administrative database operations."""
         body = self.body
-        ttk.Label(body, text=str(self.studio.data), wraplength=710).pack(anchor="w", pady=(0, 8))
-        recovery = ttk.LabelFrame(body, text="Database maintenance", padding=9)
+        tabs = ttk.Notebook(body)
+        tabs.pack(fill="both", expand=True)
+        general = ttk.Frame(tabs, padding=12)
+        administration = ttk.Frame(tabs, padding=12)
+        tabs.add(general, text="General")
+        tabs.add(administration, text="Administration")
+        ttk.Label(general, text="Appearance and local generation defaults", style="Heading.TLabel").pack(anchor="w", pady=(0, 10))
+        ttk.Label(administration, text="Data Management", style="Heading.TLabel").pack(anchor="w")
+        ttk.Label(administration, text="Back up and restore each database independently. Restore first preserves the current database when possible.", style="Muted.TLabel", wraplength=690).pack(anchor="w", pady=(4, 10))
+        ttk.Label(administration, text=f"Data location: {self.studio.data}", wraplength=690).pack(anchor="w", pady=(0, 9))
+        recovery = ttk.LabelFrame(administration, text="Select database", padding=9)
         recovery.pack(fill="x", pady=(0, 10))
         choice = ttk.Combobox(recovery, values=("application", "blueprints"), state="readonly", width=15)
         choice.current(0)
@@ -475,7 +516,10 @@ class Desktop:
 
         for action in ("check", "initialize", "backup", "restore", "migrate"):
             ttk.Button(recovery, text=action.capitalize(), command=lambda name=action: database_action(name)).pack(side="left", padx=(0, 5))
-        preferences = ttk.LabelFrame(body, text="Local preferences", padding=9)
+        ttk.Button(administration, text="Runtime diagnostics", command=lambda: self.work(
+            "Reading runtime diagnostics", self.studio.doctor,
+            lambda value: self.detail("Runtime diagnostics", value))).pack(anchor="w", pady=(2, 0))
+        preferences = ttk.LabelFrame(general, text="Preferences", padding=9)
         preferences.pack(fill="x")
         preferences.columnconfigure(1, weight=1)
         fields = {}
@@ -510,10 +554,10 @@ class Desktop:
 
             self.work("Saving preferences", persist, lambda _: self.show("Settings"))
 
-        save_button = ttk.Button(body, text="Save preferences", command=save, state="disabled")
+        save_button = ttk.Button(general, text="Save preferences", style="Primary.TButton", command=save, state="disabled")
         save_button.pack(anchor="e", pady=8)
-        ttk.Label(body, text="Version 1 limits: 20,000 entries, 32 MiB per file, 256 MiB uncompressed per package.", wraplength=690).pack(anchor="w")
-        ttk.Label(body, text="Generation requires approval of the reviewed native commands. Certification requires all declared platform evidence.", wraplength=690).pack(anchor="w", pady=(4, 0))
+        ttk.Label(administration, text="Version 1 package limits: 20,000 entries, 32 MiB per file, 256 MiB uncompressed.", wraplength=690).pack(anchor="w", pady=(8, 0))
+        ttk.Label(administration, text="Generation requires approval of reviewed native commands. Certification requires all declared platform evidence.", wraplength=690).pack(anchor="w", pady=(4, 0))
 
         def ready(settings):
             self.saved_settings = settings
@@ -526,10 +570,13 @@ class Desktop:
                   lambda error: self.status.set(str(error)))
 
     def help(self) -> None:
-        """Provide operating help, license links and copyable runtime diagnostics."""
+        """Explain the supported blueprint, project, and recovery workflows."""
         ttk.Label(self.body, text=f"{HEADING} {__version__}", style="Heading.TLabel").pack(anchor="w")
-        ttk.Label(self.body, text="Alt+1 through Alt+7 switch views. Use Tab to move through controls, Enter to select and Ctrl+Q to exit.", wraplength=690).pack(anchor="w", pady=(4, 9))
-        ttk.Label(self.body, text="Initialize any missing databases in Settings. Import a reviewed package in the library, verify on each required host, then request certification and activation separately.", wraplength=690).pack(anchor="w", pady=(0, 8))
+        ttk.Label(self.body, text="Import a portable blueprint package in Blueprint Library. Review it, then run the declared verification checks. Certification and activation are separate owner approved actions.", wraplength=720).pack(anchor="w", pady=(8, 9))
+        ttk.Label(self.body, text="Create a project from a certified blueprint. Review its plan and destination before explicitly starting generation. Generated projects are independent of ABS.", wraplength=720).pack(anchor="w", pady=(0, 9))
+        ttk.Label(self.body, text="Use Setup Profiles to reuse non secret setup choices. Generation History keeps exact results, including failures and interrupted work.", wraplength=720).pack(anchor="w", pady=(0, 9))
+        ttk.Label(self.body, text="If startup or a database check fails, preserve the data directory and use Settings → Administration → Data Management to check, back up, restore, or explicitly initialize a missing database.", wraplength=720).pack(anchor="w", pady=(0, 9))
+        ttk.Label(self.body, text="Keyboard: Alt+1 through Alt+7 navigates, Tab moves focus, Enter activates, Escape closes dialogs, and Ctrl+Q exits.", style="Muted.TLabel", wraplength=720).pack(anchor="w", pady=(0, 9))
         docs = Path(__file__).resolve().parent / "resources" / "docs"
         if not docs.is_dir():
             docs = Path(__file__).resolve().parents[2] / "docs"
@@ -537,8 +584,15 @@ class Desktop:
         tools.pack(fill="x", pady=(0, 10))
         for label, filename in (("Operations guide", "OPERATIONS.md"), ("Developer guide", "DEVELOPMENT.md"), ("License notices", "LICENSE-INVENTORY.md")):
             ttk.Button(tools, text=label, command=lambda name=filename: self.open_path(docs / name)).pack(side="left", padx=(0, 7))
-        diagnosis = self.text(self.body, "Reading runtime diagnostics…")
-        self.work("Reading runtime diagnostics", self.studio.doctor, lambda data: self.set_text(diagnosis, data))
+
+    def recovery(self, error) -> None:
+        """Keep database administration reachable when normal startup cannot complete."""
+        self.current = "Startup recovery"
+        self.clear("Startup recovery")
+        ttk.Label(self.body, text="ABS could not open the workspace", style="Heading.TLabel").pack(anchor="w")
+        ttk.Label(self.body, text=str(error), wraplength=760).pack(anchor="w", pady=(8, 12))
+        ttk.Label(self.body, text="Your existing files have been preserved. Review each database before restoring or initializing it.", wraplength=760).pack(anchor="w", pady=(0, 12))
+        ttk.Button(self.body, text="Open Data Management", style="Primary.TButton", command=lambda: self.show("Settings")).pack(anchor="w")
 
 
 def launch(studio: Studio, *, smoke: bool = False, report: Path | None = None) -> int:
@@ -547,7 +601,10 @@ def launch(studio: Studio, *, smoke: bool = False, report: Path | None = None) -
         root = tk.Tk()
     except tk.TclError as exc:
         raise StudioError(3, "desktop-display", "A local graphical Tcl/Tk desktop session is required.") from exc
-    app = Desktop(root, studio)
+    app = Desktop(root, studio, initial=False)
+    app.clear("Starting")
+    ttk.Label(app.body, text="Preparing your workspace…", style="Heading.TLabel").pack(anchor="w", pady=(12, 0))
+    app.work("Checking application data", studio.startup, lambda _: app.show("Home"), app.recovery)
     if not smoke:
         root.mainloop()
         return 0
@@ -564,6 +621,9 @@ def launch(studio: Studio, *, smoke: bool = False, report: Path | None = None) -
 
     try:
         wait()
+        if app.current == "Startup recovery":
+            root.destroy()
+            raise StudioError(5, "desktop-smoke", "Startup recovery opened instead of the workspace.")
         diagnostic = studio.doctor()
         for name in NAVIGATION:
             app.nav[name].invoke()

@@ -35,6 +35,7 @@ class LibraryView:
         self.filter.trace_add("write", lambda *_: self.display_versions())
         self.notice = ttk.Label(search, text="", wraplength=390)
         self.notice.pack(side="left", padx=(9, 0))
+        self.empty_import_button = ttk.Button(search, text="Import Blueprint…", command=lambda: self.import_package(False))
         split = ttk.Panedwindow(body, orient="vertical")
         split.pack(fill="both", expand=True)
         listing = ttk.Frame(split)
@@ -87,11 +88,15 @@ class LibraryView:
         def ready(items):
             self.rows = {str(item["version_id"]): item for item in items}
             self.notice.configure(text="Versions installed" if items else "Library is empty. Import a package to get started.")
+            if not items:
+                self.empty_import_button.pack(side="right")
+            else:
+                self.empty_import_button.pack_forget()
             self.display_versions()
 
         def unavailable(error):
             self.notice.configure(text=str(error))
-            self.app.set_text(self.description, "Open Settings to initialize a missing database or restore a verified backup.")
+            self.app.set_text(self.description, "Open Settings → Administration → Data Management to check or restore the library database.")
 
         self.app.work("Reading blueprint inventory", self.repository.versions, ready, unavailable)
 

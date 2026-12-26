@@ -75,7 +75,7 @@ def main() -> None:
             view.files.selection_set("README.md")
             wait(app)
             assert "Fixture" in view.preview.get("1.0", "end-1c")
-            app.nav["New Project"].invoke()
+            app.show("New Project")
             wait(app)
             child_button(app.body, "Next").invoke()
             wait(app)

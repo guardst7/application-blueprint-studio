@@ -1,6 +1,7 @@
 """Real SQLite lifecycle tests on disposable storage."""
 
 from pathlib import Path
+import hashlib
 import shutil
 import sqlite3
 import tempfile
@@ -9,6 +10,7 @@ import unittest
 from application_blueprint_studio.domain import StudioError
 from application_blueprint_studio.filesystem import file_lock
 from application_blueprint_studio.repositories import ApplicationRepository, Database, resource
+from application_blueprint_studio.application import Studio
 
 
 class RepositoryTests(unittest.TestCase):
@@ -84,3 +86,30 @@ class RepositoryTests(unittest.TestCase):
                 connection.execute("INSERT INTO application_settings VALUES ('invalid','raw','now')")
         self.assertIsInstance(failure.exception.__cause__, sqlite3.IntegrityError)
         self.assertEqual(ApplicationRepository(self.db).settings(), {})
+
+    def test_startup_initializes_once_and_preserves_existing_records(self):
+        studio = Studio(self.root / "fresh")
+        self.assertTrue(studio.startup()["initialized"])
+        studio.application.save_setting("theme", "dark")
+        app_hash = hashlib.sha256(studio.databases["application"].path.read_bytes()).hexdigest()
+        self.assertFalse(studio.startup()["initialized"])
+        self.assertEqual(studio.application.settings()["theme"], "dark")
+        self.assertEqual(hashlib.sha256(studio.databases["application"].path.read_bytes()).hexdigest(), app_hash)
+
+    def test_startup_resumes_only_marked_interrupted_initialization(self):
+        directory = self.root / "interrupted"
+        directory.mkdir()
+        (directory / ".abs-install-state.json").write_text('{"format":1,"state":"initializing"}\n', encoding="utf-8")
+        Database(directory, "application").initialize()
+        studio = Studio(directory)
+        self.assertTrue(studio.startup()["initialized"])
+        self.assertTrue(studio.databases["blueprints"].path.is_file())
+
+    def test_startup_does_not_recreate_a_missing_established_database(self):
+        studio = Studio(self.root / "missing")
+        studio.startup()
+        application = studio.databases["application"].path
+        application.unlink()
+        with self.assertRaisesRegex(StudioError, "missing from an established"):
+            studio.startup()
+        self.assertFalse(application.exists())

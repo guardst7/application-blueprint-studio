@@ -1,37 +1,42 @@
 # Application Blueprint Studio
 
-**Design baseline 1.0 — 2026-12-26**  
-**Status:** Design package; no application implementation or real blueprint is supplied yet.
+Application Blueprint Studio creates independent starter projects from immutable blueprint versions. It provides a Tkinter desktop workspace and an equivalent headless CLI. The application starts independently of the blueprint library and maintains two local SQLite databases.
 
-Application Blueprint Studio (ABS) creates functional, standardized starter applications from independently versioned blueprints. It is a Python/Tkinter/ttk desktop utility with an equivalent headless CLI and SQLite persistence. It contains no AI runtime dependency. An LLM may prepare setup JSON and invoke the CLI; a human uses the same engine through a wizard.
+## Run from source
 
-## Install this design package
+Use Python 3.12 or later with SQLite 3.38 or later. The desktop also needs Tcl/Tk and a local display. Use a separate Python environment and a wheelhouse prepared on the same platform. The runtime lock is `requirements-runtime.txt`. Native build environments use `requirements-build.txt` instead.
 
-Extract the supplied ZIP **contents** into `C:\Repos\application-blueprint-studio\`. Preserve directories. The project root must directly contain this README, AGENTS.md and the directories db, docs and prompts. Do not overwrite existing files without comparing them first. Nothing has been written to your Windows machine by the design author.
+**Windows PowerShell**
 
-| Location | Contents |
-|---|---|
-| Root | Governance, requirements, design, planned tasks, roadmap, handoff |
-| docs/ | Detailed architecture, GUI, CLI, security, tests, standards, operation and machine-readable contract schemas |
-| docs/architecture/decisions/ | Decision records with alternatives, rationale and reopen conditions |
-| docs/blueprint-development/ | Blueprint development contract, step-by-step guide and acceptance checklist |
-| db/ | Both initialized v1 SQLite databases, migration SQL, rebuild and verification scripts |
-| prompts/ | Codex implementation prompt and reusable blueprint addition prompt |
-
-Run the following from the project root using Python 3.12 or a compatible supported Python installation:
 ```powershell
-python db/verify_databases.py
+py -3.13 -m venv .venv
+$absPython = '.\.venv\Scripts\python.exe'
+& $absPython -m pip install --no-index --find-links .tools/wheels-windows -r requirements-runtime.txt
+$env:PYTHONPATH = (Resolve-Path src).Path
+& $absPython -m application_blueprint_studio --json doctor
+& $absPython -m application_blueprint_studio gui
 ```
-It tests temporary copies without changing the delivered database files. See db/README.md for rebuilding. The databases contain only schema and migration bookkeeping; **no functional blueprint has yet been installed**.
 
-## Development entry points (planned, not yet implemented)
+**Linux**
 
-- Read AGENTS.md, REQUIREMENTS.md, DESIGN.md and TASK.md.
-- Read the detailed contracts and database notes named in DESIGN.md.
-- Submit prompts/INITIAL-IMPLEMENTATION.md to Codex after placing the package in the repository.
-- The initial release is Python Tkinter/ttk only. The PWA and other blueprints are roadmap items.
-- The application itself must build and run independently with an empty or unavailable blueprint library.
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install --no-index --find-links .tools/wheels-linux -r requirements-runtime.txt
+export PYTHONPATH="$PWD/src"
+.venv/bin/python -m application_blueprint_studio --json doctor
+.venv/bin/python -m application_blueprint_studio gui
+```
 
-## Status reporting
+The GUI can initialize missing databases in **Settings**. In the CLI, run `database initialize --database application --confirm` and `database initialize --database blueprints --confirm`. Prefix CLI commands with `python -m application_blueprint_studio` from the configured source environment or use `abs-studio` from an installed wheel. Use `--data-dir` before the subcommand to select a separate runtime directory. The supplied files in `db/` are seed artifacts.
 
-Do not describe this package as a completed executable. The included database validation is limited to SQLite schema and representative database operations, not end-to-end application or Windows runtime tests. The design specifies how the implementation will be accepted.
+## Import and verify the starter
+
+The [Python Tkinter Desktop blueprint](artifacts/blueprints/python-tkinter-1.0.0.zip) is provided as an importable package. Review `blueprint validate --source PATH_TO_ZIP`, then run `blueprint import --source PATH_TO_ZIP`. Use `blueprint verify --id python-tkinter --version 1.0.0 --plan` to review all current-host commands. The reviewed native checks require `--allow-execute` and the build-tool environment. Certification and activation are separate owner approvals after both native hosts pass.
+
+Generated projects live outside ABS source and runtime data. Save the exact wizard plan as JSON for equivalent CLI generation. Use `project plan --config setup.json`, review the results, then use `project create --config setup.json --allow-execute`.
+
+## Build and test
+
+Run `python db/verify_databases.py` and `python -m unittest discover -s tests -v` in the source environment. Run `python tests/native_gui.py` in a native desktop session. From a host-specific build environment, run `python scripts/build_abs.py --output PATH_TO_NEW_NATIVE_DIRECTORY` to create a wheel and smoke-test a standalone package. Keep the distributed launcher and its `_internal` directory together. On Windows, launch `abs-studio.exe gui`. On Linux, launch `./abs-studio gui`.
+
+See the [developer guide](docs/DEVELOPMENT.md), [operations guide](docs/OPERATIONS.md), [license inventory](docs/LICENSE-INVENTORY.md), and [release verification record](docs/RELEASE-VERIFICATION.md).

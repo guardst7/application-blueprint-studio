@@ -6,7 +6,7 @@ Initial baseline: design ready for implementation; application and real blueprin
 | T00 | Inspect repo, preserve status, confirm project and branch; inventory Python/Tk/SQLite and local prerequisites | baseline, environment, Git plan | COMPLETE |
 | T01 | Review delivered schemas/DBs, ADRs, contracts; run db verifier; validate JSON schemas; establish app packaging/config | no unresolved contract inconsistencies, tests reproducible | IN PROGRESS |
 | T02 | Core domain, errors, services, SQLite repositories, migrations, app-data resolution, backup/recovery | unit + real SQLite negative/integrity tests | IN PROGRESS |
-| T03 | Package parsing, validation, import, inventory, compare/export, certification/activation | fixture round-trip, invalid package, atomic import, immutable snapshot and lifecycle tests | NOT STARTED |
+| T03 | Package parsing, validation, import, inventory, compare/export, certification/activation | fixture round-trip, invalid package, atomic import, immutable snapshot and lifecycle tests | IN PROGRESS |
 | T04 | Setup schemas/defaults, declarative planning, template rendering and no-clobber staged publication, recovery/Git | deterministic outputs, failure/cancel and path tests | NOT STARTED |
 | T05 | Verification coordinator/authorization, platform evidence and certification gates | trusted fixture checks, blocked/fail/pass cases; bounded process runner | NOT STARTED |
 | T06 | Headless CLI and JSON response contract | CLI end-to-end tests, no-display run, exit codes | NOT STARTED |
@@ -26,3 +26,4 @@ Record commands, tool versions, exit codes and evidence paths. Status values: NO
 - `py -3.13 db/verify_databases.py` exited 0 and verified both delivered seeds on copies.
 - With `$env:PYTHONPATH='src'`, `py -3.13 -m unittest discover -s tests -v` exited 0 with five repository tests, covering real SQLite lifecycle, maintenance exclusion, migration backup and rollback, corrupt recovery and transaction rollback.
 - Windows testing tools are isolated in `.tools/python-windows` and were installed offline from `.tools/wheels-windows`. Neither directory is tracked.
+- With `$env:PYTHONPATH='src;.tools/python-windows'`, `py -3.13 -m unittest discover -s tests -v` exited 0 with 12 tests. The additional cases directly exercise ZIP and directory fidelity, binary previews, version compare and delete, transactional rollback, immutable entries, strict schemas and rejection of unsafe names and archive entry types.

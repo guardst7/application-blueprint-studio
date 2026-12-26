@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "initial_theme": {
+      "type": "string",
+      "enum": ["system", "light", "dark"],
+      "default": "system",
+      "description": "Theme preference saved when the application first opens."
+    },
+    "include_demo_data": {
+      "type": "boolean",
+      "default": false,
+      "description": "Add a labeled starter record once and include an explanation of the demo data."
+    }
+  },
+  "required": ["initial_theme", "include_demo_data"],
+  "additionalProperties": false
+}

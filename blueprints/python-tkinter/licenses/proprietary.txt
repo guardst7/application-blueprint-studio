@@ -1,0 +1,4 @@
+Copyright (c) {{ project.author | html_text }}
+
+All rights reserved. Permission to copy, modify or distribute this project must
+come from the applicable rights holders. Third-party notices remain in effect.

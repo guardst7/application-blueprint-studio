@@ -1,0 +1,25 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "python-tkinter",
+  "version": "1.0.0",
+  "display_name": "Python Tkinter Desktop",
+  "description": "Independent desktop starter with local SQLite records, themes and diagnostics.",
+  "category": "desktop",
+  "target_platforms": ["windows", "linux"],
+  "mandatory_features": ["navigation", "themes", "settings", "sqlite", "logging", "diagnostics", "import-export", "testing", "docs", "packaging"],
+  "tools": [{"id": "python", "executable": "python", "requirement": "Python 3.12+ with Tcl/Tk and SQLite 3.38+"}],
+  "file_rules": [
+    {"path": "src/__PROJECT_ID__/config.py", "mode": "render"},
+    {"path": "src/__PROJECT_ID__/__main__.py", "mode": "render"},
+    {"path": "pyproject.toml", "mode": "render"},
+    {"path": "README.md", "mode": "render"},
+    {"path": "LICENSE", "mode": "render"},
+    {"path": "docs/DEMO-DATA.md", "mode": "copy", "when_option": {"key": "include_demo_data", "equals": true}}
+  ],
+  "checks": [
+    {"id": "compile-and-test", "phase": "generation", "platforms": ["windows", "linux"], "tool": "python", "argv": ["scripts/headless_check.py"], "cwd": ".", "timeout_seconds": 120},
+    {"id": "native-smoke", "phase": "certification", "platforms": ["windows", "linux"], "tool": "python", "argv": ["scripts/smoke_gui.py"], "cwd": ".", "timeout_seconds": 90},
+    {"id": "standalone-smoke", "phase": "certification", "platforms": ["windows", "linux"], "tool": "python", "argv": ["scripts/package_and_smoke.py"], "cwd": ".", "timeout_seconds": 900}
+  ],
+  "certification_samples": ["examples/default.json", "examples/demo.json"]
+}

@@ -1,0 +1,17 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "python-tkinter",
+  "repository_parent": "__ABS_TEST_ROOT__",
+  "project": {
+    "name": "Démonstration \"Desk\"",
+    "slug": "demo-desk",
+    "identifier": "demo_desk",
+    "version": "0.2.0",
+    "author": "Example Owner",
+    "description": "A desktop record library with labeled example data",
+    "license": "Apache-2.0"
+  },
+  "targets": ["windows", "linux"],
+  "options": {"initial_theme": "dark", "include_demo_data": true},
+  "git": {"initialize": false, "initial_commit": false}
+}

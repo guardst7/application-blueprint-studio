@@ -1,0 +1,17 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "python-tkinter",
+  "repository_parent": "__ABS_TEST_ROOT__",
+  "project": {
+    "name": "Record Desk",
+    "slug": "record-desk",
+    "identifier": "record_desk",
+    "version": "0.1.0",
+    "author": "Example Owner",
+    "description": "A desktop record library",
+    "license": "MIT"
+  },
+  "targets": ["windows", "linux"],
+  "options": {},
+  "git": {"initialize": false, "initial_commit": false}
+}

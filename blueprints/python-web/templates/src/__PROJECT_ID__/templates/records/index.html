@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "components.html" import records_table %}
+{% block content %}
+  <section aria-labelledby="page-title">
+    <div class="page-head">
+      <div>
+        <h1 id="page-title">Records</h1>
+        <p class="lede">{{ app_description }}</p>
+      </div>
+      <a class="button primary" href="{{ url_for('records.create') }}">New record</a>
+    </div>
+    {% if records %}
+      {{ records_table(records) }}
+    {% else %}
+      <div class="panel empty">
+        <h2>No records yet</h2>
+        <p>Create a record to keep a title and notes together.</p>
+      </div>
+    {% endif %}
+  </section>
+{% endblock %}

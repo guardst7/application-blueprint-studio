@@ -17,6 +17,7 @@ from collections.abc import Iterator
 from .domain import StudioError
 
 SOURCE_ROOT = Path(__file__).resolve().parents[2] if not getattr(sys, "frozen", False) else None
+SOURCE_DATABASE_DIRECTORY = SOURCE_ROOT / "db" if SOURCE_ROOT else None
 DEVICE = re.compile(r"(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[0-9¹²³])\Z", re.I)
 EXCLUDED = {".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__",
             ".pytest_cache", ".mypy_cache", ".ssh", ".aws", "credentials.json",
@@ -76,7 +77,7 @@ def checked_path(path: Path, *, missing: bool = False) -> Path:
 
 
 def data_directory(override: Path | None = None) -> Path:
-    """Return the platform data directory without creating it or touching seed files."""
+    """Resolve the data directory and protect the checkout's database support folders."""
     if override is not None:
         result = override.absolute()
     elif os.name == "nt":
@@ -85,8 +86,8 @@ def data_directory(override: Path | None = None) -> Path:
         xdg = Path(os.environ.get("XDG_DATA_HOME", ""))
         result = (xdg if xdg.is_absolute() else Path.home() / ".local" / "share") / "application-blueprint-studio"
     checked_path(result, missing=True)
-    if SOURCE_ROOT and (SOURCE_ROOT / "db") in (result, *result.parents):
-        raise StudioError(2, "seed-path", "Select a runtime directory outside the delivered seed directory.")
+    if SOURCE_DATABASE_DIRECTORY in result.parents:
+        raise StudioError(2, "seed-path", "Select the checkout's db directory or a separate runtime directory.")
     return result
 
 

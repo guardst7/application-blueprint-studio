@@ -1,5 +1,24 @@
 # Handoff
 
+## Blueprint metadata feature (2026-12-26)
+
+- Implementation adds `blueprints.db` schema v2 for editable descriptive fields, category, stack technologies, keywords, and supported platforms. Migration uses the existing numbered migration runner and makes a pre-upgrade SQLite backup. Metadata is separate from immutable imported package content.
+- Existing imported metadata is backfilled for Python Tkinter Desktop 1.2.0 and Python Web Application 1.0.0 based on each blueprint's manifest, README, and requirements. Both target Windows and Linux; Tkinter requires Python 3.12+, Tcl/Tk and SQLite 3.38+; web requires Python 3.12+ and SQLite 3.38+ and its generated environment installs pinned Flask, Waitress and Jinja2 requirements.
+- GUI and CLI implementation is complete. `PYTHONPATH=src;tests;.tools/python-windows py -3.13 -m unittest discover -s tests -v` passed all 30 tests; `py -3.13 db/verify_databases.py` passed; and `PYTHONPATH=src;tests;.tools/python-windows py -3.13 tests/native_gui.py` passed including metadata edit, catalog maintenance, and search. Migrated checkout `db/blueprints.db` with `py -3.13 -m application_blueprint_studio --data-dir db --json database migrate --database blueprints --confirm`; resulting schema v2 passed `database check`. `blueprint metadata search --query python` returned the populated Tkinter and web records. Verified backup: `db/blueprints.before-v2-.abs-database-vnemcpfe.db`.
+- Linux GUI remains unavailable on this Windows host. No LLM integration or automated blueprint selection was introduced.
+
+## Normalized metadata lookup follow-up (2026-12-26)
+
+- Existing category, technology, and platform lookups/ID relationships were retained. Migration v3 normalizes keywords in `metadata_keywords` and `blueprint_metadata_keywords(blueprint_key, keyword_id)`. The current live checkout is schema v3; compare it with `db/blueprints.before-v3-.abs-database-deidcr3q.db` to verify preserved fields, lookup IDs, associations, version digests, and package entry bytes.
+- GUI now uses the category dropdown plus searchable available/assigned selectors for technology, platform, and keyword values; search filters use catalog dropdowns. GUI catalog maintenance covers categories, technologies, platforms and keywords. CLI supports all four catalogs and per-blueprint add/remove association commands.
+- Migration/CLI focused tests and the full Windows Python 3.13 regression suite (31 tests) pass. Native Windows GUI smoke passes these controls. `db/verify_databases.py` and live schema v3 `database check` pass. Existing live data was compared against the pre-v3 backup: two metadata records, nine keyword assignments, existing category/technology/platform lookup records and associations, two package version digests, and 111 exact package entries are unchanged. Linux verification was explicitly out of scope for this feature.
+
+Python Web Application 1.0.0 is installed in `db/blueprints.db`. Its portable package is `artifacts/blueprints/python-web-1.0.0.zip`. Use **New Project** to generate it and follow the generated README. The usual generation check runs when a project is created. Browser and native launcher checks were deferred with the separate verification project.
+
+The checkout's source launchers use `db/` for the application and blueprint databases. The local library contains verified blueprint 1.2.0. For CLI use, pass `--data-dir` with the full path to `db` before the subcommand.
+
+The Python Tkinter blueprint enhancement is in `artifacts/blueprints/python-tkinter-1.2.0.zip`. Import that ZIP into Studio and choose version 1.2.0. Enable `include_relational_example` to add the Relationships page. Generated projects include a SQLite migration guide, and the blueprint's verification guide documents the approved retry when a host denies native hard links. See the 1.2.0 entry in `TASK.md` for the exact digest, Windows results and open verification items.
+
 The Python Tkinter Desktop launcher correction ships in `artifacts/blueprints/python-tkinter-1.0.1.zip`. Import and select version `1.0.1` for both launchers. The existing generated project has the same launchers in its local commit `939e5d3`. See `TASK.md` for the Windows verification and the outstanding native Linux check.
 
 ## Current state
@@ -23,3 +42,8 @@ Owner selected two databases, complete independent snapshot storage without dedu
 
 ## Update after each milestone
 Record branch/commit, scope, completed requirements, concrete tests and failures, remaining risks, database migration status and next steps. Never record credentials, secrets or unsupported claims.
+
+
+## Discovery Metadata read-only and edit modes (2026-12-26)
+
+The Discovery Metadata tab now opens read-only with all eight values shown in text boxes and comma-delimited lookup values. Edit reveals the existing database-backed category and searchable association controls. All edits remain staged until Save; Cancel and navigation away discard them. Full Windows regression passed (31 tests), and the native Tk workflow passed read-only, Save, Cancel, navigation discard and database reopen checks. A follow-up layout check confirmed the Edit button stays within the tab at 1130?740 and 860?585, with all eight fields fitting at 1130?740. The top Navigate/Exit menu was removed and Exit added to the sidebar; native GUI verification confirmed both changes. Implementation is in `src/application_blueprint_studio/gui_library.py`; native evidence is the successful run of `tests/native_gui.py`. Linux GUI verification remains unavailable on this Windows host.

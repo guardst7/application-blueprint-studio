@@ -46,6 +46,16 @@ def child_button(widget, text: str) -> ttk.Button:
     raise LookupError(text)
 
 
+def descendants(widget, kind):
+    """Return native descendants of one requested Tk widget class."""
+    found = []
+    for child in widget.winfo_children():
+        if isinstance(child, kind):
+            found.append(child)
+        found.extend(descendants(child, kind))
+    return found
+
+
 def main() -> None:
     """Validate recovery, generic discovery, preview, generation and history on one host."""
     with TemporaryDirectory(prefix="abs-native-ui-") as temporary:
@@ -57,7 +67,9 @@ def main() -> None:
         try:
             wait(app)
             assert root.winfo_ismapped() and not studio.data.exists()
-            app.nav["Blueprint Library"].invoke()
+            assert not root.cget("menu")
+            assert child_button(app.nav["Home"].master, "Exit")
+            app.show("Blueprint Library")
             wait(app)
             assert "Initialize or restore" in app.library_view.notice.cget("text")
             for database in studio.databases.values():
@@ -71,6 +83,109 @@ def main() -> None:
             view.refresh()
             wait(app)
             assert view.current["digest"] == package.digest
+            view.tabs.select(2)
+            view._show_metadata("synthetic-contract")
+            wait(app)
+            assert not view.metadata_editor.winfo_manager()
+            assert view.metadata_readonly.winfo_manager()
+            assert len(view.readonly_fields) == 8
+            assert all(field.cget("state") == "disabled" for field in view.readonly_fields.values())
+            assert not any(widget.winfo_ismapped() for lookup in view.lookup_widgets.values()
+                           for widget in (lookup["available"], lookup["assigned"]))
+            initial = studio.metadata.get("synthetic-contract")
+            for key, value in initial.items():
+                if key in {"blueprint_id"}:
+                    continue
+                expected = ", ".join(value) if key in {"technologies", "platforms", "keywords"} else value or ""
+                assert view.readonly_fields[key].get("1.0", "end-1c") == expected, key
+            for width, height in ((1130, 740), (860, 585)):
+                root.geometry(f"{width}x{height}")
+                root.update()
+                panel_left = view.tabs.winfo_rootx()
+                panel_top = view.tabs.winfo_rooty()
+                panel_right = panel_left + view.tabs.winfo_width()
+                panel_bottom = panel_top + view.tabs.winfo_height()
+                button_left = view.edit_button.winfo_rootx()
+                button_top = view.edit_button.winfo_rooty()
+                assert button_left >= panel_left and button_left + view.edit_button.winfo_width() <= panel_right
+                assert button_top >= panel_top and button_top + view.edit_button.winfo_height() <= panel_bottom
+                assert all(field.winfo_width() > 100 for field in view.readonly_fields.values())
+            root.geometry("1130x740")
+            root.update()
+            prerequisites_bottom = (view.readonly_fields["prerequisites"].winfo_rooty()
+                                    + view.readonly_fields["prerequisites"].winfo_height())
+            tabs_bottom = view.tabs.winfo_rooty() + view.tabs.winfo_height()
+            assert prerequisites_bottom <= tabs_bottom, (prerequisites_bottom, tabs_bottom,
+                                                          view.readonly_fields["prerequisites"].winfo_height())
+
+            child_button(view.metadata_readonly, "Edit").invoke()
+            assert view.metadata_editor.winfo_manager()
+            view.meta_vars["name"].set("Canceled name")
+            view.meta_text["description"].delete("1.0", "end")
+            view.meta_text["description"].insert("1.0", "Canceled description")
+            view.cancel_metadata()
+            assert studio.metadata.get("synthetic-contract") == initial
+            assert not view.metadata_editor.winfo_manager()
+            assert view.readonly_fields["name"].get("1.0", "end-1c") == initial["name"]
+
+            child_button(view.metadata_readonly, "Edit").invoke()
+            view.meta_vars["name"].set("Saved native fixture")
+            view.meta_vars["category"].set("Desktop App")
+            view.meta_text["description"].delete("1.0", "end")
+            view.meta_text["description"].insert("1.0", "Native desktop fixture")
+            technology_values = [view.lookup_widgets["technology"]["available"].get(i) for i in
+                                 range(view.lookup_widgets["technology"]["available"].size())]
+            view.lookup_widgets["technology"]["available"].selection_set(technology_values.index("Python"))
+            view.change_associations("technology", True)
+            platform_values = [view.lookup_widgets["platform"]["available"].get(i) for i in
+                               range(view.lookup_widgets["platform"]["available"].size())]
+            view.lookup_widgets["platform"]["available"].selection_set(platform_values.index("Windows"))
+            view.change_associations("platform", True)
+            keyword_values = [view.lookup_widgets["keyword"]["available"].get(i) for i in
+                              range(view.lookup_widgets["keyword"]["available"].size())]
+            if keyword_values:
+                view.lookup_widgets["keyword"]["available"].selection_set(0)
+                view.change_associations("keyword", True)
+            pending = studio.metadata.get("synthetic-contract")
+            assert pending["description"] == initial["description"] and pending["category"] == initial["category"]
+            child_button(view.metadata_editor, "Save").invoke()
+            wait(app)
+            saved = studio.metadata.get("synthetic-contract")
+            assert saved["name"] == "Saved native fixture"
+            assert saved["description"] == "Native desktop fixture" and saved["category"] == "Desktop App"
+            assert saved["technologies"] == ["Python"] and saved["platforms"] == ["Windows"]
+            assert not view.metadata_editor.winfo_manager() and view.metadata_readonly.winfo_manager()
+            assert view.readonly_fields["description"].get("1.0", "end-1c") == saved["description"]
+            assert view.readonly_fields["technologies"].get("1.0", "end-1c") == ", ".join(saved["technologies"])
+
+            child_button(view.metadata_readonly, "Edit").invoke()
+            view.meta_vars["name"].set("Navigation should discard")
+            view.meta_text["description"].delete("1.0", "end")
+            view.meta_text["description"].insert("1.0", "Unsaved navigation edit")
+            app.show("Settings")
+            wait(app)
+            assert studio.metadata.get("synthetic-contract") == saved
+            app.show("Blueprint Library")
+            wait(app)
+            view = app.library_view
+            assert view.readonly_fields["name"].get("1.0", "end-1c") == saved["name"]
+            assert view.readonly_fields["description"].get("1.0", "end-1c") == saved["description"]
+            assert studio.metadata.database.name == "blueprints" and studio.databases["application"].path.is_file()
+            assert all(isinstance(studio.metadata.catalog(kind), list) for kind in ("category", "technology", "platform", "keyword"))
+            view.metadata_search()
+            wait(app)
+            search_dialog = next(window for window in root.winfo_children()
+                                 if isinstance(window, tk.Toplevel) and window.title() == "Search blueprint metadata")
+            selectors = descendants(search_dialog, ttk.Combobox)
+            assert len(selectors) == 4, len(selectors)
+            assert "readonly" in selectors[0].state(), selectors[0].state()
+            selectors[0].set("Desktop App")
+            selectors[1].set("Python")
+            selectors[2].set("Windows")
+            selectors[3].set(saved["keywords"][0] if saved["keywords"] else "")
+            child_button(search_dialog, "Search").invoke()
+            wait(app)
+            assert view.table.get_children()
             view.tabs.select(1)
             view.files.selection_set("README.md")
             wait(app)
@@ -139,6 +254,7 @@ def main() -> None:
             assert root.winfo_width() >= 850
             print(canonical({"status": "passed", "platform": sys.platform, "screens": NAVIGATION,
                              "verified": ["recovery", "lazy file preview", "generic option form", "setup and profile",
+                                          "metadata read-only, edit, save, cancel, navigation discard and search",
                                           "GUI and CLI plan parity", "native generation", "history", "resize",
                                           "bundled blueprint import from source-folder selection"]}).decode())
         finally:

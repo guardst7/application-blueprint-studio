@@ -40,3 +40,5 @@ Use only dependencies justified for the starter. Baseline functionality mandator
 
 ## Change existing blueprint
 Export chosen installed version to new location; inspect/compare; edit and bump manifest version, changelog; validate/reimport as new version; verify/certify/activate. Existing projects and old blueprint versions remain untouched. To rollback choose older certified compatible version. Use source Git optionally for exported work, not mandatory library dependency.
+
+For the Tkinter starter, review its [UI evaluation guide](../../blueprints/python-tkinter/docs/ui-evaluation.md) alongside the acceptance checklist. The [generated customization guide](../../blueprints/python-tkinter/reference/docs/UI-DESIGN.md) shows where to supply each app's pages, table columns, fields and callbacks.

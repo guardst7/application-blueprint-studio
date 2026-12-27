@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}{{ record.title }}{% endblock %}
+{% block content %}
+  <a class="back" href="{{ url_for('records.index') }}">← Records</a>
+  <div class="page-head">
+    <h1>{{ record.title }}</h1>
+    <div class="actions">
+      <a class="button primary" href="{{ url_for('records.edit', identifier=record.id) }}">Edit record</a>
+      <a class="button" href="{{ url_for('records.delete', identifier=record.id) }}">Delete</a>
+    </div>
+  </div>
+  <article class="panel">
+    <h2>Notes</h2>
+    <p class="notes">{{ record.notes or "No notes added." }}</p>
+  </article>
+{% endblock %}

@@ -14,11 +14,15 @@ import sqlite3
 import sys
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 
 from . import config
-from .desktop import PREFERENCES, RecordDialog, scroll_text, theme
-from .store import DataError, Store, timestamp
+from .desktop import (
+    LG, MD, PREFERENCES, SM, XS, Column, ConfirmationDialog, DataTable, Field,
+    FormDialog, Row, Shell, Theme, Toolbar, card, heading, labeled_input,
+)
+from .native_check import smoke
+from .store import DataError, Record, Store, record_field_errors, timestamp
 
 
 def data_root() -> Path:
@@ -48,148 +52,169 @@ def diagnostics(directory: Path) -> Iterator[logging.Logger]:
 
 
 class Desktop:
-    """Render functional home, record, settings, diagnostics and About screens."""
+    """Supply the sample pages, fields and record actions to the shared widgets."""
 
     def __init__(self, root: tk.Tk, store: Store, logger: logging.Logger) -> None:
         self.root = root
         self.store = store
         self.logger = logger
-        self.root.title(config.NAME)
-        self.root.geometry("900x560")
-        self.root.minsize(650, 410)
-        self.root.report_callback_exception = self._exception
-        self.root.columnconfigure(0, weight=1)
-        self.root.rowconfigure(1, weight=1)
-        self.preference = self.store.theme()
-        self.palette = theme(root, self.preference)
-        self.status = tk.StringVar(root, value="Ready")
-        nav = ttk.Frame(root, padding=(12, 10))
-        nav.grid(row=0, column=0, sticky="ew")
-        self.buttons = {}
-        self.pages = {"Home": self.home, "Data": self.data, "Settings": self.settings, "Diagnostics": self.logs, "About": self.about}
-        menu = tk.Menu(root)
-        navigate = tk.Menu(menu, tearoff=False)
-        for index, (label, _) in enumerate(self.pages.items(), 1):
-            action = lambda page=label: self.open(page)
-            button = ttk.Button(nav, text=label, command=action)
-            button.pack(side="left", padx=(0, 6))
-            self.buttons[label] = button
-            self.root.bind(f"<Alt-Key-{index}>", lambda _, page=label: self.open(page))
-            navigate.add_command(label=label, command=action, accelerator=f"Alt+{index}")
-        menu.add_cascade(label="Navigate", menu=navigate)
-        menu.add_command(label="Exit", command=root.destroy)
-        root.configure(menu=menu)
-        self.root.bind("<Control-q>", lambda _: root.destroy())
-        self.content = ttk.Frame(root, padding=(18, 8))
-        self.content.grid(row=1, column=0, sticky="nsew")
-        ttk.Label(root, textvariable=self.status, padding=(18, 8)).grid(row=2, column=0, sticky="ew")
-        self.open("Home")
+        root.geometry("1024x640")
+        root.minsize(820, 530)
+        root.report_callback_exception = self._exception
+        self.theme = Theme(root, store.theme())
+        pages = {
+            "Home": self.home, "Data": self.data, "Settings": self.settings,
+            "Diagnostics": self.logs, "About": self.about,
+        }
+        self.shell = Shell(root, config.NAME, {**pages, "Relationships": self.relationships}
+                           if config.INCLUDE_RELATIONAL else pages)
+        self.shell.open("Home")
+        root.bind("<Control-f>", self.focus_search)
+        root.bind("<Control-n>", self.new_from_shortcut)
 
-    def _exception(self, kind: type[BaseException], error: BaseException, _trace) -> None:
+    def relationships(self) -> None:
+        """Load the optional example only when its page is opened."""
+        from .relational import Relationships
+
+        self.relationship_page = Relationships(self.shell, self.theme, self.store.file.parent)
+        self.relationship_page.open()
+
+    def _exception(self, kind: type[BaseException], error: BaseException, _trace: object) -> None:
         self.logger.error("Desktop action failed (%s)", kind.__name__)
-        summary = str(error) if isinstance(error, DataError) else "The selected action could not complete. Check local permissions and Diagnostics."
-        self.status.set(summary)
+        summary = (str(error) if isinstance(error, DataError)
+                   else "The selected action could not complete. Check local permissions and Diagnostics.")
+        self.shell.status.set(summary)
         messagebox.showerror(config.NAME, summary, parent=self.root)
 
-    def open(self, label: str) -> None:
-        """Replace the active page on the Tk main thread."""
-        for child in self.content.winfo_children():
-            child.destroy()
-        self.page = label
-        ttk.Label(self.content, text=label, style="Title.TLabel").pack(anchor="w", pady=(0, 12))
-        self.pages[label]()
-
     def home(self) -> None:
-        """Show first-run guidance and the actual number of stored records."""
-        ttk.Label(self.content, text=config.DESCRIPTION, wraplength=560).pack(anchor="w")
-        count = len(self.store.entries())
-        ttk.Label(self.content, text=f"Records in this library: {count}").pack(anchor="w", pady=(14, 4))
-        ttk.Button(self.content, text="Open data library", command=lambda: self.open("Data")).pack(anchor="w")
+        """Show a live record count and a link to the library."""
+        content = self.shell.content
+        heading(content, "Home", config.DESCRIPTION)
+        summary = card(content, "Records in library", value=str(len(self.store.entries())))
+        summary.pack(fill="x", pady=(0, MD))
+        library = card(content, "Record library", detail="Create records, review notes, and exchange JSON files.")
+        library.pack(fill="x")
+        actions = Toolbar(library, style="Toolbar.TFrame")
+        actions.pack(anchor="w", pady=(MD, 0))
+        actions.add("Open data library", lambda: self.shell.open("Data"), primary=True)
 
     def data(self) -> None:
-        """Present records, details and create/edit/delete/import/export actions."""
-        toolbar = ttk.Frame(self.content)
-        toolbar.pack(fill="x", pady=(0, 8))
-        for label, callback in (("New record", self.new_record), ("Edit", self.edit_record), ("Delete", self.delete_record),
-                                ("Import JSON…", self.import_file), ("Export JSON…", self.export_file)):
-            ttk.Button(toolbar, text=label, command=callback).pack(side="left", padx=(0, 5))
-        body = ttk.Panedwindow(self.content, orient="horizontal")
+        """Present the searchable record table, notes and library actions."""
+        content = self.shell.content
+        heading(content, "Data", "Find and manage records in your local library.")
+        toolbar = Toolbar(content)
+        toolbar.pack(fill="x", pady=(0, MD))
+        self.new_button = toolbar.add("New record", self.new_record, primary=True)
+        self.edit_button = toolbar.add("Edit", self.edit_record)
+        self.delete_button = toolbar.add("Delete", self.delete_record)
+        toolbar.add("Import JSON…", self.import_file)
+        toolbar.add("Export JSON…", self.export_file)
+
+        body = ttk.Panedwindow(content, orient="horizontal")
         body.pack(expand=True, fill="both")
-        listing = ttk.Frame(body)
-        listing.columnconfigure(0, weight=1)
-        listing.rowconfigure(0, weight=1)
-        self.tree = ttk.Treeview(listing, columns=("title", "modified"), show="headings", selectmode="browse", height=10)
-        self.tree.heading("title", text="Title")
-        self.tree.heading("modified", text="Updated (UTC)")
-        self.tree.column("title", minwidth=120, width=180)
-        self.tree.column("modified", minwidth=125, width=160)
-        scrollbar = ttk.Scrollbar(listing, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=scrollbar.set)
-        self.tree.grid(sticky="nsew")
-        scrollbar.grid(row=0, column=1, sticky="ns")
-        detail, self.detail = scroll_text(body, self.palette)
-        body.add(listing, weight=1)
-        body.add(detail, weight=1)
-        self.tree.bind("<<TreeviewSelect>>", self._show_record)
-        self.tree.bind("<Double-1>", lambda _: self.edit_record())
-        self.tree.bind("<Return>", lambda _: self.edit_record())
-        self.tree.bind("<Delete>", lambda _: self.delete_record())
+        self.table = DataTable(
+            body, (Column("title", "Title", 155), Column("modified", "Updated (UTC)", 155)),
+            search_label="Search", empty=("No records yet", "Create a record or import a JSON file to begin."),
+            empty_action=("New record", self.new_record), on_select=self.show_record, on_open=self.edit_record,
+        )
+        detail = card(body, "Record notes")
+        frame, self.detail = self.theme.text(detail, name="record_notes")
+        frame.pack(fill="both", expand=True, pady=(SM, 0))
+        body.add(self.table, weight=3)
+        body.add(detail, weight=2)
+        self.table.tree.bind("<Delete>", lambda _: self.delete_record())
         self.reload()
 
-    def _show_record(self, _event=None) -> None:
-        chosen = self.tree.selection()
-        record = self.store.get(chosen[0]) if chosen else None
+    def focus_search(self, _event: tk.Event) -> str:
+        """Open the record page if needed and focus its filter."""
+        if self.shell.page != "Data":
+            self.shell.open("Data")
+        self.table.search.focus_set()
+        self.table.search.selection_range(0, "end")
+        return "break"
+
+    def new_from_shortcut(self, _event: tk.Event) -> str:
+        """Open the same New record dialog from any sample page."""
+        if self.shell.page != "Data":
+            self.shell.open("Data")
+        self.new_record()
+        return "break"
+
+    def show_record(self, selected: str | None) -> None:
+        """Reflect the selection in the notes pane and availability of record actions."""
+        record = self.records.get(selected) if selected is not None else None
+        state = ["!disabled" if record else "disabled"]
+        self.edit_button.state(state)
+        self.delete_button.state(state)
         self.detail.configure(state="normal")
         self.detail.delete("1.0", "end")
-        self.detail.insert("1.0", f"{record.title}\n\n{record.notes}" if record else "Select a record to view its notes.")
+        self.detail.insert("1.0", f"{record.title}\n\n{record.notes or 'No notes added.'}"
+                           if record else "Select a record to view its notes.")
         self.detail.configure(state="disabled")
 
     def reload(self, selected: str | None = None) -> None:
-        """Refresh data rows and preserve an explicitly chosen stable ID."""
-        self.tree.delete(*self.tree.get_children())
-        for record in self.store.entries():
-            self.tree.insert("", "end", iid=record.id, values=(record.title, record.updated_at[:19].replace("T", " ")))
-        if selected and self.tree.exists(selected):
-            self.tree.selection_set(selected)
-            self.tree.see(selected)
-        self._show_record()
+        """Reload the library snapshot and update notes even if the selected ID is unchanged."""
+        self.records = {record.id: record for record in self.store.entries()}
+        self.table.set_rows(
+            (Row(record.id, (record.title, record.updated_at[:19].replace("T", " ")), record.notes)
+             for record in self.records.values()), selected,
+        )
+        self.show_record(self.table.selection)
 
-    def new_record(self) -> RecordDialog:
-        """Open the same validated create form for keyboard and toolbar users."""
-        def save(title: str, notes: str) -> None:
-            record = self.store.create(title, notes)
-            self.logger.info("Created one record")
-            self.status.set("Record saved")
-            self.reload(record.id)
+    def _record_form(self, record: Record | None = None) -> FormDialog:
+        def validate(values: Mapping[str, str]) -> Mapping[str, str]:
+            return record_field_errors(values["title"], values["notes"])
 
-        return RecordDialog(self.root, self.palette, save)
-
-    def edit_record(self) -> RecordDialog | None:
-        """Edit the currently selected record, or request a selection."""
-        selection = self.tree.selection()
-        if not selection:
-            self.status.set("Select a record to edit.")
+        def save(values: Mapping[str, str]) -> str | None:
+            try:
+                if record is None:
+                    saved = self.store.create(values["title"], values["notes"])
+                else:
+                    saved = self.store.edit(record.id, values["title"], values["notes"])
+            except DataError as exc:
+                self.logger.warning("Record save failed")
+                return str(exc)
+            self.logger.info("Created one record" if record is None else "Edited one record")
+            self.reload(saved.id)
+            feedback = "Record saved" if record is None else "Record updated"
+            if self.table.selection != saved.id:
+                feedback += ". Clear the search to see it."
+            self.shell.status.set(feedback)
             return None
-        record = self.store.get(selection[0])
 
-        def save(title: str, notes: str) -> None:
-            self.store.edit(record.id, title, notes)
-            self.logger.info("Edited one record")
-            self.status.set("Record updated")
-            self.reload(record.id)
+        return FormDialog(
+            self.root, self.theme, "Edit record" if record else "New record",
+            (Field("title", "Title", "Use up to 200 characters.", required=True),
+             Field("notes", "Notes", "Optional. Use up to 10,000 characters.", multiline=True)),
+            {"title": record.title, "notes": record.notes} if record else {},
+            validate=validate, submit=save,
+        )
 
-        return RecordDialog(self.root, self.palette, save, record)
+    def new_record(self) -> FormDialog:
+        """Open a blank record form."""
+        return self._record_form()
 
-    def delete_record(self) -> None:
-        """Delete one selected record after a separate confirmation."""
-        selection = self.tree.selection()
-        if not selection:
-            self.status.set("Select a record to delete.")
-        elif messagebox.askyesno("Delete record", "Permanently delete the selected record?", parent=self.root):
-            self.store.remove(selection[0])
+    def edit_record(self) -> FormDialog | None:
+        """Open a form for the selected record, if one is visible."""
+        selected = self.table.selection
+        return self._record_form(self.records[selected]) if selected else None
+
+    def delete_record(self) -> ConfirmationDialog | None:
+        """Ask for confirmation before removing the selected record."""
+        selected = self.table.selection
+        if selected is None:
+            return None
+
+        def remove() -> None:
+            self.store.remove(selected)
             self.logger.info("Deleted one record")
-            self.status.set("Record deleted")
+            self.shell.status.set("Record deleted")
             self.reload()
+            self.table.search.focus_set()
+
+        return ConfirmationDialog(
+            self.root, "Delete record", "Permanently delete the selected record?", "Delete", remove, destructive=True,
+        )
 
     def import_file(self) -> None:
         """Choose and import a JSON transaction using the data layer's duplicate policy."""
@@ -197,7 +222,7 @@ class Desktop:
         if source:
             count = self.store.import_records(Path(source))
             self.logger.info("Imported %d records", count)
-            self.status.set(f"Imported {count} records")
+            self.shell.status.set(f"Imported {count} records")
             self.reload()
 
     def export_file(self) -> None:
@@ -206,32 +231,47 @@ class Desktop:
         if target:
             count = self.store.export_records(Path(target))
             self.logger.info("Exported %d records", count)
-            self.status.set(f"Exported {count} records")
+            self.shell.status.set(f"Exported {count} records")
 
     def settings(self) -> None:
-        """Configure the display theme and save it across restarts."""
-        ttk.Label(self.content, text="Display theme").pack(anchor="w")
-        self.theme_value = tk.StringVar(self.root, value=self.preference.capitalize())
-        selector = ttk.Combobox(self.content, textvariable=self.theme_value, values=list(PREFERENCES), state="readonly", width=14)
-        selector.pack(anchor="w", pady=6)
-        ttk.Button(self.content, text="Apply theme", command=self.apply_theme).pack(anchor="w", pady=(0, 12))
-        ttk.Label(self.content, text=f"Data folder\n{self.store.file.parent}", wraplength=650).pack(anchor="w")
+        """Demonstrate a settings page built from titled cards and labeled controls."""
+        content = self.shell.content
+        heading(content, "Settings", "Choose how this app looks and see where it stores your data.")
+        appearance = card(content, "Appearance")
+        appearance.pack(fill="x", pady=(0, MD))
+        self.theme_value = tk.StringVar(self.root, value=self.store.theme().capitalize())
+        controls = ttk.Frame(appearance, style="Toolbar.TFrame")
+        controls.pack(anchor="w", pady=(SM, XS))
+        selector = ttk.Combobox(controls, name="display_theme", textvariable=self.theme_value,
+                                values=list(PREFERENCES), state="readonly", width=12)
+        label = labeled_input(controls, "Display theme", selector)
+        label.configure(style="Panel.TLabel")
+        label.pack(side="left", padx=(0, SM))
+        selector.pack(side="left")
+        buttons = Toolbar(controls, style="Toolbar.TFrame")
+        buttons.pack(side="left", padx=(SM, 0))
+        self.apply_button = buttons.add("Apply theme", self.apply_theme, primary=True)
+        ttk.Label(appearance, text="System uses the theme information available to Tk.",
+                  style="PanelMuted.TLabel", wraplength=420).pack(anchor="w", pady=(SM, 0))
+        card(content, "Data folder", detail=str(self.store.file.parent)).pack(fill="x")
 
     def apply_theme(self) -> None:
-        """Save a preference, update the native palette and report success."""
+        """Save the theme preference, apply it and report success."""
         selected = PREFERENCES[self.theme_value.get()]
         self.store.set_theme(selected)
-        self.palette = theme(self.root, selected)
-        self.preference = selected
+        self.theme.apply(selected)
         self.logger.info("Display preference updated")
-        self.status.set("Theme saved")
+        self.shell.status.set("Theme saved")
 
     def logs(self) -> None:
-        """Expose structured local events and runtime version diagnostics."""
+        """Show structured local events and the versions of the runtime tools."""
+        content = self.shell.content
         info = f"Python {platform.python_version()}  ·  Tcl/Tk {self.root.tk.call('info', 'patchlevel')}  ·  SQLite {sqlite3.sqlite_version}"
-        ttk.Label(self.content, text=info).pack(anchor="w", pady=(0, 8))
-        ttk.Button(self.content, text="Refresh events", command=lambda: self.open("Diagnostics")).pack(anchor="w", pady=(0, 8))
-        frame, area = scroll_text(self.content, self.palette)
+        heading(content, "Diagnostics", info)
+        toolbar = Toolbar(content)
+        toolbar.pack(fill="x", pady=(0, SM))
+        toolbar.add("Refresh events", lambda: self.shell.open("Diagnostics"))
+        frame, area = self.theme.text(content, name="application_events")
         frame.pack(fill="both", expand=True)
         log = self.store.file.parent / "events.log"
         with log.open("rb") as stream:
@@ -241,45 +281,12 @@ class Desktop:
         area.configure(state="disabled")
 
     def about(self) -> None:
-        """Display actual generated project metadata and operating instructions."""
-        for value in (f"{config.NAME} {config.VERSION}", config.DESCRIPTION, f"Author: {config.AUTHOR}",
-                      f"License: {config.LICENSE}", "See README.md for launch, testing and packaging instructions."):
-            ttk.Label(self.content, text=value, wraplength=650).pack(anchor="w", pady=(0, 6))
-
-
-def _smoke(app: Desktop, report: Path | None) -> None:
-    app.root.update()
-    assert app.root.winfo_ismapped()
-    for label, button in app.buttons.items():
-        button.invoke()
-        app.root.update_idletasks()
-        assert app.page == label and len(app.content.winfo_children()) > 1
-    app.buttons["Data"].invoke()
-    dialog = app.new_record()
-    dialog.name.insert(0, "Native smoke record")
-    dialog.notes.insert("1.0", "Saved through the desktop form.")
-    dialog._save()
-    chosen = app.tree.selection()[0]
-    assert app.store.get(chosen).notes == "Saved through the desktop form."
-    editor = app.edit_record()
-    editor.name.delete(0, "end")
-    editor.name.insert(0, "Native smoke updated")
-    editor._save()
-    assert app.store.get(chosen).title == "Native smoke updated"
-    app.buttons["Settings"].invoke()
-    for choice in ("Light", "Dark", "System"):
-        app.theme_value.set(choice)
-        app.apply_theme()
-        assert Store(app.store.file.parent, theme="light", demo=False).theme() == choice.lower()
-    result = {"status": "passed", "app": config.NAME, "platform": sys.platform,
-              "tk": str(app.root.tk.call("info", "patchlevel")), "sqlite": sqlite3.sqlite_version,
-              "pages": list(app.pages), "record_id": chosen}
-    if report:
-        with report.open("x", encoding="utf-8") as stream:
-            json.dump(result, stream)
-    if sys.stdout is not None:
-        print(json.dumps(result))
-
+        """Display the generated project's metadata and documentation location."""
+        content = self.shell.content
+        heading(content, "About", config.DESCRIPTION)
+        card(content, f"{config.NAME} {config.VERSION}", detail=f"Author: {config.AUTHOR}\nLicense: {config.LICENSE}").pack(fill="x")
+        ttk.Label(content, text="See README.md for launch, testing and packaging instructions.",
+                  style="Muted.TLabel", wraplength=540).pack(anchor="w", pady=(SM, 0))
 
 def main(argv: list[str] | None = None) -> int:
     """Launch the independent application or a native smoke run using disposable data."""
@@ -299,7 +306,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 app = Desktop(root, store, logger)
                 if options.smoke:
-                    _smoke(app, options.smoke_report)
+                    smoke(app, options.smoke_report)
                 else:
                     root.mainloop()
             finally:

@@ -61,6 +61,39 @@ def parser() -> Parser:
         return sub
 
     command("blueprint", "list")
+    metadata = maps["blueprint"].add_parser("metadata", help="View, edit, and search blueprint discovery metadata")
+    metadata_actions = metadata.add_subparsers(dest="metadata_action", required=True)
+    show_meta = metadata_actions.add_parser("show")
+    show_meta.add_argument("--id", required=True, dest="key")
+    update_meta = metadata_actions.add_parser("update")
+    update_meta.add_argument("--id", required=True, dest="key")
+    update_meta.add_argument("--name")
+    update_meta.add_argument("--description")
+    update_meta.add_argument("--category")
+    update_meta.add_argument("--technology", action="append")
+    update_meta.add_argument("--platform", action="append")
+    update_meta.add_argument("--keyword", action="append")
+    update_meta.add_argument("--generation-instructions")
+    update_meta.add_argument("--prerequisites")
+    clear_meta = metadata_actions.add_parser("clear")
+    clear_meta.add_argument("--id", required=True, dest="key")
+    clear_meta.add_argument("--field", required=True, action="append", choices=("name", "description", "category", "technologies", "platforms", "keywords", "generation_instructions", "prerequisites"))
+    search_meta = metadata_actions.add_parser("search")
+    search_meta.add_argument("--query", default="")
+    search_meta.add_argument("--category")
+    search_meta.add_argument("--technology")
+    search_meta.add_argument("--platform")
+    search_meta.add_argument("--keyword")
+    catalog = metadata_actions.add_parser("catalog")
+    catalog.add_argument("--kind", required=True, choices=("category", "technology", "platform", "keyword"))
+    catalog.add_argument("--operation", choices=("list", "add", "rename", "remove"), default="list")
+    catalog.add_argument("--name")
+    catalog.add_argument("--new-name")
+    associate = metadata_actions.add_parser("associate")
+    associate.add_argument("--id", required=True, dest="key")
+    associate.add_argument("--kind", required=True, choices=("technology", "platform", "keyword"))
+    associate.add_argument("--name", required=True)
+    associate.add_argument("--remove", action="store_true", help="Remove this one blueprint association")
     command("blueprint", "show", key=True, version=True).add_argument("--files", action="store_true")
     command("blueprint", "inspect", key=True, version=True).add_argument("--path", required=True)
     command("blueprint", "validate").add_argument("--source", required=True, type=Path)
@@ -127,6 +160,30 @@ def _dispatch(studio: Studio, args: argparse.Namespace, cancel: Event) -> dict:
         version = getattr(args, "version", None)
         library = studio.library
         verification = studio.verification
+        if action == "metadata":
+            meta = studio.metadata
+            if args.metadata_action == "show":
+                return meta.get(args.key)
+            if args.metadata_action == "search":
+                return {"blueprints": meta.search(args.query, category=args.category, technology=args.technology,
+                    platform=args.platform, keyword=args.keyword)}
+            if args.metadata_action == "catalog":
+                return {"values": meta.catalog(args.kind) if args.operation == "list" else
+                    meta.maintain_catalog(args.kind, args.operation, args.name or "", args.new_name)}
+            if args.metadata_action == "associate":
+                return meta.associate(args.key, args.kind, args.name, add=not args.remove)
+            if args.metadata_action == "clear":
+                return meta.remove(args.key, args.field)
+            values = {field: getattr(args, field) for field in
+                ("name", "description", "generation_instructions", "prerequisites") if getattr(args, field) is not None}
+            if args.category is not None:
+                values["category"] = args.category or None
+            for field, argname in (("technologies", "technology"), ("platforms", "platform"), ("keywords", "keyword")):
+                if getattr(args, argname) is not None:
+                    values[field] = getattr(args, argname)
+            if not values:
+                raise StudioError(2, "metadata-empty-update", "Provide at least one metadata field to update.")
+            return meta.update(args.key, values)
         if action == "list":
             return {"versions": library.versions()}
         if action == "show":

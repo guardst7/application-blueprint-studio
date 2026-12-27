@@ -12,8 +12,13 @@
       "type": "boolean",
       "default": false,
       "description": "Add a labeled starter record once and include an explanation of the demo data."
+    },
+    "include_relational_example": {
+      "type": "boolean",
+      "default": false,
+      "description": "Include a Collections and Items example with a relationship picker, archiving and CSV export."
     }
   },
-  "required": ["initial_theme", "include_demo_data"],
+  "required": ["initial_theme", "include_demo_data", "include_relational_example"],
   "additionalProperties": false
 }

@@ -1,5 +1,26 @@
 # Implementation plan and tracker
 
+## Python Web Application blueprint 1.0.0
+
+- Added the Flask 3.1.3, Waitress 3.0.2, Jinja2 3.1.6 and SQLite blueprint in `blueprints/python-web/`. It includes source templates, two setup examples, Windows/Linux launchers, documentation and generated application tests.
+- Built `artifacts/blueprints/python-web-1.0.0.zip` with `scripts/build_web_blueprint.py`. Studio imported the 57-entry package into `db/blueprints.db` with digest `db64bfe186c97c659600b280dfbb7fd62de585ee50d6da7ed1531e517c9ede63`. ZIP SHA-256 is `06c6a1e037295b21075f9774d4c03debf5b54b640b9bf8c96c7aaabd70252ff3`.
+- The owner directed that the separate verification project be dropped. Import passed, the isolated dependency installation passed `pip check), and Git Bash accepted the Linux launcher syntax. Studio will run the generation check when a user creates a project. End-to-end generated launch, browser, CRUD and native launcher verification remain unexecuted.
+
+## Checkout-local Studio data
+
+- Both source launchers select `db/` in the checkout. Studio validated the existing database pair, imported Python Tkinter Desktop 1.2.0 into `db/blueprints.db` and verified the installed digest. The application database hash matched before and after the import.
+- The owner confirmed that the pristine initialization copies live in `db/backup/init/`. `db/verify_databases.py` now verifies copies from that location and passed both checks. Windows native GUI smoke passed against the live `db/` databases. Native Linux launch remains unverified.
+
+## Python Tkinter blueprint 1.2.0
+
+- Continued the existing 1.1.0 design-system work on `main` at `92d8885`. Added the numbered migration sequence and rollback test in the reference store, the default-off Collections and Items example and its conditional files, and the native hard-link failure diagnostic. Changes are in `blueprints/python-tkinter`, `scripts/build_blueprint.py`, and `tests/test_tkinter_blueprint.py`. The existing 1.1.0 ZIP was preserved.
+- `py -3.13 scripts/build_blueprint.py --output artifacts/blueprints/python-tkinter-1.2.0.zip` validated all 54 entries. A second build produced identical ZIP bytes. Studio installed, exported and reimported the package through disposable SQLite libraries with identical entries. Package digest `68ecc5ceac4432ddd93a7294e3167f7c46fd361460eb9a6447b166d64a524f3b`, ZIP SHA-256 `1e6d0857693daf4c42c4deaee4b0da501f153d8a7e927199897bc54db38ea9b6`.
+- Studio published all three samples in a disposable Windows workspace. The generation check passed with 7 tests each for default and demo and 10 for relational. `python scripts/smoke_gui.py` opened a real Windows Tk window for each sample and all three exited 0. The enabled run exercised the picker, editing, filtering, sorting, archive, restore and filtered CSV. Python 3.13.3, Tcl/Tk 8.6.15, SQLite 3.49.1.
+- `py -3.13 -m unittest discover -s tests -v` passed all 28 ABS tests, including actual generation with the option absent and enabled. `py -3.13 tests/native_gui.py` and `py -3.13 db/verify_databases.py` exited 0. An injected `EACCES` in the generated test produced exit 1 and the expected host-block message with Errno 13. The unmodified native hard-link test passed in all three published samples.
+- [Windows source evidence](artifacts/evidence/python-tkinter-1.2.0-windows-source.json) includes the initial sandboxed standalone failure. The windowed executable returned 1. A diagnostic console build reported that Tcl could not load `init.tcl`, and the native Tcl interpreter could not read the sandboxed copy despite Python reading bytes identical to the installed Tcl file.
+- The approved native Windows retry rebuilt the identical ZIP and ran Studio's `blueprint verify --id python-tkinter --version 1.2.0 --allow-execute` workflow. All three samples rendered deterministically, and each passed `compile-and-test`, `native-smoke`, and `standalone-smoke` with exit 0 using PyInstaller 6.16.0. The exported [Studio verification report](artifacts/evidence/python-tkinter-1.2.0-windows.json) records all nine checks against policy 1 and the exact package digest.
+- Linux source and standalone verification remain open because WSL is unavailable on this Windows host. Run the published sample matrix on a native Linux desktop with Tcl/Tk and the reviewed build tooling. The blueprint still needs owner review, certification and activation.
+
 ## Python Tkinter Desktop launcher correction
 
 - Version `1.0.1` adds `launch-windows.bat` and `launch-linux.sh` at the generated project root. Both call the existing `scripts/run.py`. The builder records Linux mode `0755` and writes Windows batch files with CRLF. The existing `1.0.0` ZIP retained SHA-256 `7bed0249341d4b29bb0cdee385de0711643fa7e662047d7ed6659ca2c78031cb`.
@@ -75,6 +96,20 @@ Record commands, tool versions, exit codes and evidence paths. Status values: NO
 - The owner-selected `blueprints/python-tkinter` folder holds the reference app and build inputs. The build script creates `templates/`. When that folder is selected, the desktop asks in plain language whether to add Python Tkinter Desktop to the library. The library shows the imported version and points to New Project. Other imports report the missing package entry in plain language.
 - `scripts/build_blueprint.py --format directory --output PATH_TO_NEW_FOLDER` builds a folder and checks its paths and bytes with the importer. A folder built under `.tools/blueprint-packages/python-tkinter-1.0.0` imported and reloaded from disposable SQLite with all 41 entries. The ZIP build reproduced the bundled ZIP byte for byte.
 - Windows Python 3.13.3 verified all 27 automated tests and both database seed checks. After revising the dialog text, `tests/native_gui.py` passed a Windows rerun that confirmed cancel and import behavior, the installed digest, and the New Project message. Linux desktop behavior remains unverified. The worktree retains this fix alongside the prior workflow edits.
+
+## Blueprint metadata feature (2026-12-26)
+
+- Added blueprints database migration v2 with normalized category, technology and platform catalogs; one metadata record per stable blueprint key; many-to-many stack/platform associations; and individual keywords. Existing versions and package entries remain untouched. Migration backfills `python-tkinter` 1.2.0 and `python-web` 1.0.0 from their checked-in manifests, READMEs and requirements, including Python 3.12+, SQLite 3.38+, and Windows/Linux support.
+- Added shared database-backed metadata CRUD, clear, catalog maintenance and combined case-insensitive search. CLI commands are `blueprint metadata show|update|clear|search|catalog`; JSON search returns full metadata for each candidate. Blueprint Library now edits all fields, maintains catalogs, filters metadata, and shows name/category/summary in results.
+- Added repository migration/CRUD and CLI integration tests. Windows Python 3.13 `unittest discover -s tests -v` passed all 30 tests; `tests/native_gui.py` passed with direct metadata edit, catalog maintenance and search coverage; `db/verify_databases.py` passed. Migrated checkout `db/blueprints.db` to schema v2 using the CLI; pre-migration backup is `db/blueprints.before-v2-.abs-database-vnemcpfe.db`. `database check` returned schema v2 and JSON search returned both fully populated blueprint records.
+- Changed files include the v2 migration, `metadata.py`, repository/application wiring, CLI, Library GUI, metadata-focused tests, and CLI/database/README documentation.
+
+## Normalized blueprint metadata lookup (2026-12-26)
+
+- Schema inspection confirmed category, technology, and platform already had shared case-insensitive lookup tables and ID-based associations. Added only missing keyword normalization in migration v3: a shared `metadata_keywords` catalog and ID-based many-to-many associations. Existing v2 free-text keyword assignments are converted by trimmed, case-insensitive label reuse; category/technology/platform IDs and associations are unchanged.
+- Replaced comma-separated GUI technology/platform/keyword inputs with searchable available/assigned lists and individual assignment removal. Category remains a read-only catalog dropdown. Metadata search uses four lookup-backed selectors. Catalog maintenance and reusable keyword addition are available in the GUI. CLI adds keyword catalog operations and individual `metadata associate` add/remove while retaining `metadata update --keyword` behavior and full JSON results.
+- Populated v2-to-v3 migration test passed with two shared-keyword blueprints and non-default free-text edits. It verified associations, catalog rename/delete, FK integrity, and exact package bytes. Checkout comparison against the matching pre-v3 backup passed: 2 metadata rows, 9 keyword assignments, all existing catalog IDs/other associations, 2 version digests, and 111 exact package entries preserved. Live database check and normalized JSON search passed.
+- Native Windows GUI check now exercises readonly category control, selection/assignment/removal, keyword catalog creation, lookup-backed filters, and metadata save. Full Windows Python 3.13 regression suite passed all 31 tests. The database seed verifier and live schema v3 check passed; normalized JSON discovery returns full metadata.
 - Windows visual review found and fixed the primary action contrast issue. Home and Administration were visually inspected on the actual Tk window. Screenshots were shown during the session; durable screenshot files have not yet been archived.
 
 ### Remaining native Linux launcher checks
@@ -122,3 +157,10 @@ PYTHONPATH="$repo/src" "$repo/.venv/bin/python" -m unittest discover -s tests -v
 ```
 
 For each normal launch, observe the actual GUI before closing it and confirm exit 0. Expect exit 3 and a display message without a graphical session, exit 1 and a useful message for each missing prerequisite, and exit 143 from Bash after SIGTERM. The PID before SIGTERM should be running Python. Both database hashes and both regression commands should pass.
+
+
+## Discovery Metadata read-only and edit modes (2026-12-26)
+
+- Implemented the design in the existing Blueprint Library metadata tab. Eight fields render in disabled text boxes by default; technology, platform, and keyword values are comma-delimited. Edit exposes the existing category and lookup controls plus the free-text fields.
+- Category, text, and lookup association edits stay in GUI state until Save calls the existing metadata repository update. Save refreshes the saved presentation; Cancel discards changes. Navigating away destroys the edit session without a prompt or database write. No schema, CLI, or blueprint package changes were made for this feature.
+- Verification on Windows with the checkout `.venv` and `PYTHONPATH=src`: `.\.venv\Scripts\python.exe -m unittest discover -s tests -v` passed all 31 tests (exit 0). `.\.venv\Scripts\python.exe tests/native_gui.py` passed (exit 0), exercising read-only values, lookup lists hidden in read-only mode, staged changes, Save, Cancel, navigation discard and reopen. The follow-up layout check also verified the Edit button stays within the metadata tab at 1130?740 and 860?585, with all eight fields fitting at 1130?740. Removed the top Navigate/Exit menu and added Exit to the sidebar; the native check confirms there is no attached menu and the Exit button is present. Native Tk/Tcl/SQLite versions are those in the local checkout environment; Linux GUI verification remains unavailable on this Windows host.

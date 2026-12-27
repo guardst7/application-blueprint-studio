@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Delete record{% endblock %}
+{% block content %}
+  <div class="narrow">
+    <h1>Delete record</h1>
+    <form class="panel form" method="post">
+      <p class="notice warning">Permanently delete <strong>{{ record.title }}</strong>?</p>
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <div class="actions">
+        <a href="{{ url_for('records.detail', identifier=record.id) }}">Cancel</a>
+        <button class="button danger" type="submit">Delete record</button>
+      </div>
+    </form>
+  </div>
+{% endblock %}

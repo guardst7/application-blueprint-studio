@@ -45,6 +45,33 @@ class CommandTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_blueprint_metadata_cli_json_catalog_and_search(self):
+        self.call("database", "initialize", "--database", "application", "--confirm")
+        self.call("database", "initialize", "--database", "blueprints", "--confirm")
+        archive = self.root / "metadata-fixture.zip"
+        export_package(validate_entries(fixture()), archive, "zip")
+        self.call("blueprint", "import", "--source", str(archive))
+        self.call("blueprint", "metadata", "catalog", "--kind", "category", "--operation", "add", "--name", "Testing App")
+        self.call("blueprint", "metadata", "catalog", "--kind", "technology", "--operation", "add", "--name", "Python UI")
+        self.call("blueprint", "metadata", "catalog", "--kind", "platform", "--operation", "add", "--name", "FreeBSD")
+        self.call("blueprint", "metadata", "catalog", "--kind", "keyword", "--operation", "add", "--name", "Reusable tag")
+        changed = self.call("blueprint", "metadata", "update", "--id", "synthetic-contract", "--name", "Fixture Desktop",
+                            "--description", "Local CRUD application", "--category", "Testing App", "--technology", "Python UI",
+                            "--platform", "FreeBSD", "--keyword", "CRUD", "--generation-instructions", "Keep it local",
+                            "--prerequisites", "Python 3.12")
+        self.assertEqual(changed["technologies"], ["Python UI"])
+        self.assertIn("CRUD", self.call("blueprint", "metadata", "catalog", "--kind", "keyword")["values"])
+        self.call("blueprint", "metadata", "associate", "--id", "synthetic-contract", "--kind", "keyword", "--name", "Reusable tag")
+        self.call("blueprint", "metadata", "associate", "--id", "synthetic-contract", "--kind", "keyword", "--name", "Reusable tag", "--remove")
+        self.assertIn("Reusable tag", self.call("blueprint", "metadata", "catalog", "--kind", "keyword")["values"])
+        self.assertEqual(self.call("blueprint", "metadata", "search", "--query", "crud", "--category", "Testing App",
+                                   "--technology", "Python UI", "--platform", "FreeBSD")["blueprints"][0]["blueprint_id"], "synthetic-contract")
+        self.call("blueprint", "metadata", "catalog", "--kind", "technology", "--operation", "rename", "--name", "Python UI", "--new-name", "Python Widgets")
+        self.call("blueprint", "metadata", "catalog", "--kind", "platform", "--operation", "remove", "--name", "FreeBSD")
+        self.assertEqual(self.call("blueprint", "metadata", "show", "--id", "synthetic-contract")["generation_instructions"], "Keep it local")
+        cleared = self.call("blueprint", "metadata", "clear", "--id", "synthetic-contract", "--field", "keywords")
+        self.assertEqual(cleared["keywords"], [])
+
     def test_certification_and_generation_through_headless_entry_point(self):
         for database in ("application", "blueprints"):
             self.call("database", "initialize", "--database", database, "--confirm")

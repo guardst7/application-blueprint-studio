@@ -14,7 +14,8 @@ REFERENCE = SOURCE / "reference"
 IGNORE = {"__pycache__", "build", "dist", ".venv"}
 FIELDS = {"NAME": "project.name", "IDENTIFIER": "project.identifier", "VERSION": "project.version",
           "AUTHOR": "project.author", "DESCRIPTION": "project.description", "LICENSE": "project.license",
-          "INITIAL_THEME": "options.initial_theme", "INCLUDE_DEMO": "options.include_demo_data"}
+          "INITIAL_THEME": "options.initial_theme", "INCLUDE_DEMO": "options.include_demo_data",
+          "INCLUDE_RELATIONAL": "options.include_relational_example"}
 
 
 def read_source(path: Path) -> bytes:
@@ -45,6 +46,11 @@ def transform(relative: str, text: str) -> str:
     if relative == "README.md":
         return (text.replace("# Studio Starter", "# {{ project.name | html_text }}")
                 .replace("A practical desktop starter with a local record library.", "{{ project.description | html_text }}")
+                .replace("If you enabled the relational example during generation, open **Relationships** and see the "
+                         "[Collections and Items guide](docs/RELATIONSHIPS.md). The independent reference source enables "
+                         "the example for development.\n\n",
+                         "{% if options.include_relational_example == true %}Open **Relationships** and see the "
+                         "[Collections and Items guide](docs/RELATIONSHIPS.md).\n\n{% endif %}")
                 .replace("<identifier>", "{{ project.identifier | identifier }}")
                 .replace("<slug>", "{{ project.slug | html_text }}"))
     return text
@@ -65,7 +71,8 @@ def entries() -> list[Entry]:
     """Return a complete portable in-memory package with host-independent modes."""
     items = [Entry(name, read_source(SOURCE / name), 0o644) for name in
              ("blueprint.json", "schema.json", "README.md", "LICENSE", "CHANGELOG.md", "docs/options.md",
-              "examples/default.json", "examples/demo.json")]
+              "docs/ui-evaluation.md", "docs/verification.md",
+              "examples/default.json", "examples/demo.json", "examples/relational.json")]
     for path in sorted(REFERENCE.rglob("*")):
         relative = path.relative_to(REFERENCE)
         if not path.is_file() or any(part in IGNORE or part.endswith((".egg-info", ".pyc")) for part in relative.parts):

@@ -12,6 +12,7 @@ import sqlite3
 import tempfile
 
 BASE = Path(__file__).resolve().parent
+SEEDS = BASE / "backup" / "init"
 NOW = "2026-12-26T00:00:00+00:00"
 HASH = "a" * 64
 
@@ -86,7 +87,7 @@ def main():
             ("application",0x41425341,test_application),
             ("blueprints",0x41425342,test_blueprints),
         ]:
-            source=BASE/f"{name}.db"
+            source=SEEDS/f"{name}.db"
             dest=Path(tmp)/source.name
             shutil.copy2(source,dest)
             with closing(sqlite3.connect(dest)) as con:

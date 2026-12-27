@@ -1,0 +1,139 @@
+{
+  "blueprint": "python-tkinter",
+  "version": "1.2.0",
+  "platform": "windows",
+  "policy": "1",
+  "digest": "68ecc5ceac4432ddd93a7294e3167f7c46fd361460eb9a6447b166d64a524f3b",
+  "archive_sha256": "1e6d0857693daf4c42c4deaee4b0da501f153d8a7e927199897bc54db38ea9b6",
+  "package": [
+    "contract validation",
+    "byte-identical ZIP rebuild",
+    "Studio install/export/reimport with identical entries",
+    "portable mode 0755 for launch-linux.sh"
+  ],
+  "samples": [
+    {
+      "sample": "examples/default.json",
+      "generation": "passed",
+      "headless_exit": 0,
+      "tests": 7,
+      "native_source": {
+        "status": "passed",
+        "app": "Record Desk",
+        "platform": "win32",
+        "python": "3.13.3",
+        "tk": "8.6.15",
+        "sqlite": "3.49.1",
+        "pages": [
+          "Home",
+          "Data",
+          "Settings",
+          "Diagnostics",
+          "About"
+        ],
+        "record_id": "90a56745c864495eb3d9857d2d9abd71",
+        "checks": [
+          "navigation",
+          "keyboard and focus",
+          "search and empty states",
+          "form validation and CRUD",
+          "confirmation and cancellation",
+          "minimum window size",
+          "themes and persistence",
+          "no optional page or database"
+        ]
+      }
+    },
+    {
+      "sample": "examples/demo.json",
+      "generation": "passed",
+      "headless_exit": 0,
+      "tests": 7,
+      "native_source": {
+        "status": "passed",
+        "app": "D\u00e9monstration \"Desk\"",
+        "platform": "win32",
+        "python": "3.13.3",
+        "tk": "8.6.15",
+        "sqlite": "3.49.1",
+        "pages": [
+          "Home",
+          "Data",
+          "Settings",
+          "Diagnostics",
+          "About"
+        ],
+        "record_id": "9a561a551ed94cada5d2e9b330e1c958",
+        "checks": [
+          "navigation",
+          "keyboard and focus",
+          "search and empty states",
+          "form validation and CRUD",
+          "confirmation and cancellation",
+          "minimum window size",
+          "themes and persistence",
+          "no optional page or database"
+        ]
+      }
+    },
+    {
+      "sample": "examples/relational.json",
+      "generation": "passed",
+      "headless_exit": 0,
+      "tests": 10,
+      "native_source": {
+        "status": "passed",
+        "app": "Collections Desk",
+        "platform": "win32",
+        "python": "3.13.3",
+        "tk": "8.6.15",
+        "sqlite": "3.49.1",
+        "pages": [
+          "Home",
+          "Data",
+          "Settings",
+          "Diagnostics",
+          "About",
+          "Relationships"
+        ],
+        "record_id": "5c5c4c60da53400e8013e01ded3ed209",
+        "checks": [
+          "navigation",
+          "keyboard and focus",
+          "search and empty states",
+          "form validation and CRUD",
+          "confirmation and cancellation",
+          "minimum window size",
+          "themes and persistence",
+          "relationship picker, editing, sorting, filtering, archive, restore and visible CSV"
+        ]
+      }
+    }
+  ],
+  "abs_regression": {
+    "exit_code": 0,
+    "tests": 28
+  },
+  "abs_native_gui": {
+    "exit_code": 0
+  },
+  "database_seeds": {
+    "exit_code": 0
+  },
+  "injected_hard_link_denial": {
+    "errno": 13,
+    "exit_code": 1,
+    "diagnostic": "Host environment blocked temporary hard-link creation"
+  },
+  "initial_sandboxed_matrix": {
+    "status": "failed",
+    "sample": "examples/default.json",
+    "check": "standalone-smoke",
+    "exit_code": 1,
+    "diagnosis": "The bundle contained the expected init.tcl bytes. Tcl reported the sandboxed copy absent while Python read it."
+  },
+  "linux": {
+    "status": "unverified",
+    "reason": "WSL unavailable and no native Linux desktop available"
+  }
+}

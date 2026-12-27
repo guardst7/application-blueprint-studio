@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from contextlib import closing, contextmanager
+from contextlib import AbstractContextManager, closing, contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+import errno
 import json
 import os
 from pathlib import Path
@@ -31,6 +32,23 @@ def timestamp() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def record_field_errors(title: str, notes: str) -> dict[str, str]:
+    """Return field-specific messages for the sample's record text rules."""
+    errors = {}
+    if not 1 <= len(title.strip()) <= 200:
+        errors["title"] = "Enter a title of 1 to 200 characters."
+    if len(notes) > 10_000:
+        errors["notes"] = "Use no more than 10,000 characters for notes."
+    for key, value in (("title", title), ("notes", notes)):
+        try:
+            value.encode("utf-8")
+            if "\0" in value:
+                raise ValueError("NUL character")
+        except (UnicodeError, ValueError):
+            errors[key] = "Use valid text without NUL characters."
+    return errors
+
+
 @dataclass(frozen=True, slots=True)
 class Record:
     """A user record. Identity and creation date are preserved across updates."""
@@ -47,20 +65,17 @@ def _record(raw: dict) -> Record:
         raise DataError("A record must contain id, title, notes, created_at and updated_at.")
     record = Record(**raw)
     if (not isinstance(record.id, str) or not RECORD_ID.fullmatch(record.id)
-            or not isinstance(record.title, str) or not 1 <= len(record.title.strip()) <= 200
-            or not isinstance(record.notes, str) or len(record.notes) > 10_000):
+            or not isinstance(record.title, str) or not isinstance(record.notes, str)):
         raise DataError("Use a title of 1–200 characters and notes of up to 10,000 characters.")
+    if errors := record_field_errors(record.title, record.notes):
+        raise DataError(" ".join(errors.values()))
     try:
-        for field in (record.title, record.notes):
-            field.encode("utf-8")
-            if "\0" in field:
-                raise ValueError("NUL character")
         dates = [datetime.fromisoformat(item) for item in (record.created_at, record.updated_at)]
         if (any(date.utcoffset() is None or date.utcoffset().total_seconds() != 0 for date in dates)
                 or dates[1] < dates[0]):
             raise ValueError("date order or zone")
     except (TypeError, ValueError) as exc:
-        raise DataError("Records require valid UTF-8 text and ordered UTC timestamps.") from exc
+        raise DataError("Records require ordered UTC timestamps.") from exc
     return record
 
 
@@ -77,6 +92,67 @@ def _nonfinite(_: str) -> None:
     raise DataError("Import contains a non-finite JSON number.")
 
 
+def _migration_001(connection: sqlite3.Connection, theme: str) -> None:
+    """Create the original schema and the first-launch theme preference."""
+    connection.execute("""CREATE TABLE records(id TEXT PRIMARY KEY, title TEXT NOT NULL,
+        notes TEXT NOT NULL, created_at TEXT NOT NULL) STRICT""")
+    connection.execute("CREATE TABLE preferences(key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT")
+    connection.execute(f"PRAGMA application_id={IDENTITY}")
+    connection.execute("INSERT INTO preferences VALUES ('theme',?)", (theme,))
+
+
+def _migration_002(connection: sqlite3.Connection, _theme: str) -> None:
+    """Add and backfill an update timestamp for every existing record."""
+    connection.execute("ALTER TABLE records ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''")
+    connection.execute("UPDATE records SET updated_at=created_at")
+
+
+_MIGRATIONS = {1: _migration_001, 2: _migration_002}
+
+
+@contextmanager
+def open_database(file: Path) -> Iterator[sqlite3.Connection]:
+    """Open a SQLite file with foreign keys enabled and commit or roll back on exit."""
+    try:
+        with closing(sqlite3.connect(file, timeout=5)) as connection:
+            connection.row_factory = sqlite3.Row
+            connection.execute("PRAGMA foreign_keys=ON")
+            with connection:
+                yield connection
+    except sqlite3.DatabaseError as exc:
+        raise DataError("Database operation failed. Check access and available disk space.") from exc
+
+
+class HardLinkUnavailable(DataError):
+    """The destination filesystem or host policy denied native hard-link creation."""
+
+
+def publish_export(target: Path, raw: bytes) -> None:
+    """Sync complete bytes and publish them atomically without overwriting a path."""
+    with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".records-export-", delete=False) as stream:
+        temp = Path(stream.name)
+        try:
+            stream.write(raw)
+            stream.flush()
+            os.fsync(stream.fileno())
+            stream.close()
+            try:
+                os.link(temp, target)
+            except FileExistsError as exc:
+                raise DataError("Choose a new export path. A file already exists there.") from exc
+            except OSError as exc:
+                if (exc.errno in {errno.EACCES, errno.EPERM, errno.ENOSYS, errno.ENOTSUP}
+                        or getattr(exc, "winerror", None) in {1, 5, 50, 1314}):
+                    raise HardLinkUnavailable(
+                        f"Host environment blocked temporary hard-link creation: {exc}. "
+                        "Use a directory and execution environment that permit native hard links."
+                    ) from exc
+                raise
+        finally:
+            stream.close()
+            temp.unlink(missing_ok=True)
+
+
 class Store:
     """Own one app-local SQLite database and perform atomic record operations."""
 
@@ -91,35 +167,19 @@ class Store:
             identity = connection.execute("PRAGMA application_id").fetchone()[0]
             fresh = version == 0 and identity == 0 and not connection.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' LIMIT 1").fetchone()
-            if not fresh and (identity != IDENTITY or version not in (1, SCHEMA)):
+            if not fresh and (identity != IDENTITY or not 1 <= version <= SCHEMA):
                 raise DataError("Records database belongs to another application or uses an unsupported schema.")
-            if fresh:
-                connection.execute("""CREATE TABLE records(id TEXT PRIMARY KEY, title TEXT NOT NULL,
-                    notes TEXT NOT NULL, created_at TEXT NOT NULL) STRICT""")
-                connection.execute("CREATE TABLE preferences(key TEXT PRIMARY KEY, value TEXT NOT NULL) STRICT")
-                connection.execute(f"PRAGMA application_id={IDENTITY}")
-                connection.execute("PRAGMA user_version=1")
-                connection.execute("INSERT INTO preferences VALUES ('theme',?)", (theme,))
-                version = 1
-            if version == 1:
-                connection.execute("ALTER TABLE records ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''")
-                connection.execute("UPDATE records SET updated_at=created_at")
-                connection.execute("PRAGMA user_version=2")
+            # Keep every pending step and its version stamp in the same transaction.
+            for number in range(version + 1, SCHEMA + 1):
+                _MIGRATIONS[number](connection, theme)
+                connection.execute(f"PRAGMA user_version={number}")
             if fresh and demo:
                 now = timestamp()
                 self._insert(connection, Record(uuid4().hex, "Demo: first record", "Remove this sample when ready.", now, now))
 
-    @contextmanager
-    def connection(self) -> Iterator[sqlite3.Connection]:
+    def connection(self) -> AbstractContextManager[sqlite3.Connection]:
         """Open one connection and commit on normal exit or roll back on error."""
-        try:
-            with closing(sqlite3.connect(self.file, timeout=5)) as connection:
-                connection.row_factory = sqlite3.Row
-                connection.execute("PRAGMA foreign_keys=ON")
-                with connection:
-                    yield connection
-        except sqlite3.DatabaseError as exc:
-            raise DataError("Records database operation failed. Check access and available disk space.") from exc
+        return open_database(self.file)
 
     @staticmethod
     def _insert(connection: sqlite3.Connection, record: Record) -> None:
@@ -185,19 +245,7 @@ class Store:
                          ensure_ascii=False, indent=2).encode("utf-8") + b"\n"
         if len(raw) > MAX_IMPORT or len(data) > MAX_RECORDS:
             raise DataError("Records exceed the version-one export limit.")
-        with tempfile.NamedTemporaryFile(dir=target.parent, prefix=".records-export-", delete=False) as stream:
-            temp = Path(stream.name)
-            try:
-                stream.write(raw)
-                stream.flush()
-                os.fsync(stream.fileno())
-                stream.close()
-                os.link(temp, target)
-            except FileExistsError as exc:
-                raise DataError("Choose a new export path. A file already exists there.") from exc
-            finally:
-                stream.close()
-                temp.unlink(missing_ok=True)
+        publish_export(target, raw)
         return len(data)
 
     def import_records(self, source: Path) -> int:

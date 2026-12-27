@@ -149,6 +149,9 @@ class BlueprintRepository:
             if existing:
                 raise StudioError(4, "version-exists", "An immutable version with this label already exists.")
             connection.execute("INSERT INTO blueprints VALUES (?,?) ON CONFLICT DO NOTHING", (key, now))
+            connection.execute("""INSERT INTO blueprint_metadata(blueprint_key,name,description)
+                VALUES (?,?,?) ON CONFLICT(blueprint_key) DO NOTHING""",
+                (key, package.manifest["display_name"], package.manifest["description"]))
             identifier = connection.execute("""INSERT INTO blueprint_versions(blueprint_key,version_label,imported_at)
                 VALUES (?,?,?)""", (key, version, now)).lastrowid
             for entry in package.entries:

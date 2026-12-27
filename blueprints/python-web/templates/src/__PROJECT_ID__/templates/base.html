@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Records{% endblock %} · {{ app_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <script defer src="{{ url_for('static', filename='theme.js') }}"></script>
+</head>
+<body>
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="top">
+    <div class="frame top-inner">
+      <a class="brand" href="{{ url_for('records.index') }}"><span class="brand-mark" aria-hidden="true">R</span>{{ app_name }}</a>
+      <nav aria-label="Main navigation">
+        <a href="{{ url_for('records.index') }}"{% if request.endpoint == 'records.index' %} aria-current="page"{% endif %}>Records</a>
+        <button type="button" class="button theme" data-theme-toggle aria-pressed="false" hidden>Dark mode</button>
+      </nav>
+    </div>
+  </header>
+  <main class="frame main" id="content">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="notice {{ category }}" role="status">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

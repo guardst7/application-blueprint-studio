@@ -1,0 +1,17 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "python-web",
+  "repository_parent": "__ABS_TEST_ROOT__",
+  "project": {
+    "name": "Carnet « Essai »",
+    "slug": "carnet-essai",
+    "identifier": "carnet_essai",
+    "version": "0.2.1",
+    "author": "Example Owner",
+    "description": "A local workspace for <records> and \"notes\".",
+    "license": "Apache-2.0"
+  },
+  "targets": ["windows", "linux"],
+  "options": {"database_name": "example_library", "default_port": 8123},
+  "git": {"initialize": false, "initial_commit": false}
+}

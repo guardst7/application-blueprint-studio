@@ -1,0 +1,28 @@
+{% macro field(name, label, value, error, limit, multiline=false) %}
+  <div class="field">
+    <label for="{{ name }}">{{ label }}</label>
+    {% if multiline %}
+      <textarea id="{{ name }}" name="{{ name }}" rows="7" maxlength="{{ limit }}"{% if error %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>{{ value }}</textarea>
+    {% else %}
+      <input id="{{ name }}" name="{{ name }}" type="text" maxlength="{{ limit }}" value="{{ value }}" required{% if error %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}>
+    {% endif %}
+    {% if error %}<p class="field-error" id="{{ name }}-error">{{ error }}</p>{% endif %}
+  </div>
+{% endmacro %}
+
+{% macro records_table(records) %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Records table">
+    <table>
+      <thead><tr><th scope="col">Title</th><th scope="col">Updated (UTC)</th><th scope="col">Action</th></tr></thead>
+      <tbody>
+        {% for record in records %}
+          <tr>
+            <th scope="row"><a href="{{ url_for('records.detail', identifier=record.id) }}">{{ record.title }}</a></th>
+            <td><time datetime="{{ record.updated_at }}">{{ record.updated_at[:10] }} {{ record.updated_at[11:16] }}</time></td>
+            <td><a href="{{ url_for('records.edit', identifier=record.id) }}" aria-label="Edit {{ record.title }}">Edit</a></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endmacro %}

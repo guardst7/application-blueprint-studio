@@ -13,9 +13,10 @@ import tempfile
 from . import __version__
 from .contracts import POLICY, resolve_setup, setup_contract
 from .domain import StudioError, canonical
-from .filesystem import checked_path, data_directory, write_new
+from .filesystem import SOURCE_DATABASE_DIRECTORY, checked_path, data_directory, write_new
 from .generation import Generator
 from .library import BlueprintRepository, check_library
+from .metadata import MetadataRepository
 from .packages import export_package, load_package
 from .processes import platform_id, tool_path
 from .repositories import ApplicationRepository, Database
@@ -31,6 +32,7 @@ class Studio:
                           "blueprints": Database(self.data, "blueprints", check_library)}
         self.application = ApplicationRepository(self.databases["application"])
         self.library = BlueprintRepository(self.databases["blueprints"])
+        self.metadata = MetadataRepository(self.databases["blueprints"])
         self.generation = Generator(self.application, self.library)
         self.verification = Verification(self.application, self.library)
 
@@ -65,6 +67,11 @@ class Studio:
         elif fresh:
             write_new(marker, b'{"format":1,"state":"initializing"}\n')
             state = "initializing"
+        elif self.data == SOURCE_DATABASE_DIRECTORY and all(db.path.is_file() for db in self.databases.values()):
+            for database in self.databases.values():
+                database.migrate()
+            write_new(marker, b'{"format":1,"state":"ready"}\n')
+            return {"initialized": False, "databases": list(self.databases)}
         else:
             raise StudioError(5, "startup-ambiguous", "This data directory has no startup record. Check both databases in Settings > Administration > Data Management.")
 

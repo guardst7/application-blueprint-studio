@@ -1,5 +1,5 @@
 # SQLite delivery and schema maintenance
-Place these files under the existing project db/ directory. Both database files are initialized empty databases (schema + migration record only). They are **not** live operational databases and contain no functional Tkinter blueprint.
+The source checkout uses `db/application.db` and `db/blueprints.db` as its live databases. The pristine initialization copies live in `db/backup/init/`. These copies contain the schema and migration record.
 
 | File | Purpose |
 |---|---|
@@ -7,8 +7,10 @@ Place these files under the existing project db/ directory. Both database files 
 | blueprints.db | Complete authoritative library/versions/entries/verification schema |
 | migrations/application/0001_initial.sql | Application schema |
 | migrations/blueprints/0001_initial.sql | Library schema |
+| migrations/blueprints/0002_blueprint_metadata.sql | Editable blueprint discovery metadata and initial catalogs |
+| migrations/blueprints/0003_normalized_metadata_keywords.sql | Reusable keyword lookup and blueprint associations |
 | init_databases.py | Reconstruct pristine database(s), no overwrite |
-| verify_databases.py | Read copies and test schema smoke constraints |
+| verify_databases.py | Copy the seeds from `backup/init/` and test their schema constraints |
 | DATABASE-VALIDATION.txt | Actual results at design delivery |
 
 From project root:
@@ -16,6 +18,6 @@ From project root:
 python db/verify_databases.py
 python db/init_databases.py --output db/rebuilt
 ```
-The second command is optional; generates new copies (not an overwrite). Requires Python with SQLite 3.38+ on a local filesystem supporting hard links for publication; if unsupported, utility fails rather than overwrite. See docs/DATABASE-DESIGN.md for ownership, identity, constraints, transactional migrations, backup and restore. Track SQL/migration scripts and seed reconstruction recipe in Git; decide whether checked-in pristine binary seeds are warranted. Never commit mutable operational DBs or WAL/SHM files. Runtime uses user data location or explicit override; do not silently write into db/ seeds.
+The second command creates new copies. It requires Python with SQLite 3.38+ and a local filesystem that supports hard links. If the seed copies are missing from a checkout, rebuild them with `python db/init_databases.py --output db/backup/init` before running the verifier. See `docs/DATABASE-DESIGN.md` for ownership, migrations, backup and restore. Keep live database changes and WAL/SHM files out of Git commits.
 
-Schema migration checksums are of exact SQL bytes (LF). Configure Git .gitattributes `db/migrations/**/*.sql text eol=lf` to preserve bytes on Windows checkout. Do not edit shipped migration SQL; add a new numbered migration. Rebuild script is design-time v1 only; full runtime migrations are implementation work.
+Schema migration checksums are of exact SQL bytes (LF). Configure Git .gitattributes `db/migrations/**/*.sql text eol=lf` to preserve bytes on Windows checkout. Do not edit shipped migration SQL; add a new numbered migration. `init_databases.py` reconstructs the original v1 design seeds; the runtime migration service upgrades supported databases with a verified pre-migration backup.

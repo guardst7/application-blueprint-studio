@@ -18,9 +18,15 @@ python scripts/headless_check.py
 python scripts/smoke_gui.py
 ```
 
-Open **Data** to create, view, edit and delete records or exchange JSON. Choose **Settings** to persist a theme. **Diagnostics** displays recent application events and the runtime versions. Use Alt+1 through Alt+5 to navigate and Ctrl+Q to exit. The About screen displays the project's configured name, version, author and license.
+Open **Data** to create, view, edit, search and delete records or exchange JSON. Choose **Settings** to persist a theme. **Diagnostics** displays recent application events and the runtime versions. Use Alt+1 through Alt+5 to navigate, F6 to switch between the page and navigation, Ctrl+F to search, Ctrl+N to create a record, and Ctrl+Q to exit. In a form, Ctrl+Enter saves and Escape cancels. The About screen displays the project's configured name, version, author and license.
+
+See the [UI design guide](docs/UI-DESIGN.md) to change the sample's pages, fields, tables and appearance.
+
+If you enabled the relational example during generation, open **Relationships** and see the [Collections and Items guide](docs/RELATIONSHIPS.md). The independent reference source enables the example for development.
 
 Windows data lives under `%LOCALAPPDATA%/<identifier>`. Linux uses `$XDG_DATA_HOME/<identifier>` or `~/.local/share/<identifier>`. Pass `--data-dir PATH` to an isolated test profile. The database and logs are created on first use. Use the Data screen's JSON export to transfer records. Close the application before separately copying its database for archival.
+
+See the [migration guide](docs/MIGRATIONS.md) before changing the SQLite schema. Atomic exports require native hard links in the export directory. If the headless check reports a host block, rerun it with an approved Python environment and a temporary directory on a filesystem that permits links. The original check remains failed.
 
 For a standalone bundle, install the reviewed versions from a wheelhouse on the **same platform** in a dedicated build environment. A compatible Python interpreter with Tcl/Tk is required on the build host.
 

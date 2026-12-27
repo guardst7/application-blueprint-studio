@@ -51,18 +51,14 @@ class Desktop:
         nav.grid(row=1, column=0, sticky="nsw")
         nav.columnconfigure(0, weight=1)
         self.nav = {}
-        menu = tk.Menu(root)
-        go = tk.Menu(menu, tearoff=False)
         for index, label in enumerate(NAVIGATION, 1):
             action = lambda page=label: self.show(page)
             button = ttk.Button(nav, text=label, command=action, style="Navigation.TButton")
             button.grid(row=index, column=0, sticky="ew", pady=(0, 5))
             self.nav[label] = button
-            go.add_command(label=label, command=action, accelerator=f"Alt+{index}")
             root.bind(f"<Alt-Key-{index}>", lambda _, page=label: self.show(page))
-        menu.add_cascade(label="Navigate", menu=go)
-        menu.add_command(label="Exit", command=self.close)
-        root.configure(menu=menu)
+        ttk.Button(nav, text="Exit", command=self.close, style="Navigation.TButton").grid(
+            row=len(NAVIGATION) + 1, column=0, sticky="ew", pady=(14, 5))
         root.bind("<Control-q>", lambda _: self.close())
         self.view = ttk.Frame(root, padding=(24, 18, 24, 16))
         self.view.grid(row=1, column=1, sticky="nsew")

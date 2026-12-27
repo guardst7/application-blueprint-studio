@@ -5,7 +5,7 @@ SQLite is owner-selected; see ADR-001. Initial physical design supplied in db/mi
 | Database | Tables and ownership |
 |---|---|
 | application.db | schema_migrations; application_settings (JSON value); setup_profiles (portable setup JSON); generation_jobs (historical exact version/digest, resolved setup, paths, status/result); generation_events (bounded diagnostic events associated with job) |
-| blueprints.db | schema_migrations; blueprints (stable slug); blueprint_versions (identity, semantic label, sealed immutable digest); blueprint_entries (individual regular file or directory rows, exact BLOB, byte count, hash, mode); blueprint_verifications (per-host/policy, evidence); blueprint_certifications (one current certificate per version); certification_evidence (same-version passing runs); blueprint_active_versions (one certified active version per blueprint) |
+| blueprints.db | schema_migrations; blueprints (stable slug); blueprint_versions (identity, semantic label, sealed immutable digest); blueprint_entries (individual regular file or directory rows, exact BLOB, byte count, hash, mode); blueprint_verifications (per-host/policy, evidence); blueprint_certifications (one current certificate per version); certification_evidence (same-version passing runs); blueprint_active_versions (one certified active version per blueprint); editable discovery metadata and normalized category, technology, platform, and keyword catalogs/associations |
 
 ```mermaid
 erDiagram
@@ -17,6 +17,14 @@ erDiagram
     blueprint_verifications ||--o{ certification_evidence : supports
     blueprints ||--o| blueprint_active_versions : selects
     blueprint_versions ||--o| blueprint_active_versions : active
+    blueprints ||--o| blueprint_metadata : describes
+    metadata_categories ||--o{ blueprint_metadata : categorizes
+    blueprint_metadata ||--o{ blueprint_metadata_technologies : uses
+    metadata_technologies ||--o{ blueprint_metadata_technologies : names
+    blueprint_metadata ||--o{ blueprint_metadata_platforms : supports
+    metadata_platforms ||--o{ blueprint_metadata_platforms : names
+    blueprint_metadata ||--o{ blueprint_metadata_keywords : tags
+    metadata_keywords ||--o{ blueprint_metadata_keywords : names
     generation_jobs ||--o{ generation_events : logs
 ```
 
@@ -43,7 +51,9 @@ Fetch one file by version and relative_path. Compare two inventories by path, ki
 Local filesystem only. One connection per thread/process; busy_timeout starting at 5 seconds, finite retry on lock before operation begins, clear BUSY error. WAL mode for normal working copies after compatibility check; delivered seeds closed in DELETE mode. Use short read/write transactions; library import validates/stages first then BEGIN IMMEDIATE, inserts, seals and commits. No subprocess or user interaction inside write transaction. A consistent read snapshot supplies selected package; release before long operations after materializing verified staging. Jobs update in separate transactions (filesystem is not part of SQLite transaction); journal stage/publish/recovery in operational DB. Never synchronize live DBs by file copy or cloud sync. Migration/restore obtains process-wide OS file lock across GUI/CLI; normal access holds shared maintenance lock. Validate lock behavior on Windows/Linux. A lock is not a security boundary.
 
 ## Migrations and identity
-application_id 0x41425341 (application); 0x41425342 (blueprints). user_version 1 and schema_migrations version/name/applied_at/sql_sha256 must agree. Verify script checksums; immutable numbered migrations (never edit a shipped migration), apply each in transaction with pre-migration SQLite backup, run foreign_key_check/integrity_check, record new version and checksum, update user_version, commit. If migration fails, rollback and retain backup; never auto-downgrade, destructive reinitialize, or overwrite unfamiliar files. Test upgrade from previous versions using backup fixtures. Future backend would implement same domain repository and migrate data with checksums; no current PostgreSQL adapter.
+application_id 0x41425341 (application); 0x41425342 (blueprints). user_version matches the latest numbered migration and schema_migrations version/name/applied_at/sql_sha256 must agree. Verify script checksums; immutable numbered migrations (never edit a shipped migration), apply each in transaction with pre-migration SQLite backup, run foreign_key_check/integrity_check, record new version and checksum, update user_version, commit. If migration fails, rollback and retain backup; never auto-downgrade, destructive reinitialize, or overwrite unfamiliar files. Test upgrade from previous versions using backup fixtures. Future backend would implement same domain repository and migrate data with checksums; no current PostgreSQL adapter.
+
+Blueprint discovery metadata is stored in blueprints.db, keyed by stable blueprint key and separate from immutable package entries. Categories, technologies, platforms, and keywords use case-insensitive unique catalog names; all multi-value associations are identifier-based and unique per blueprint. Removing catalog values cascades only their metadata associations. Migration v2 backfills metadata and migration v3 normalizes existing keyword assignments without re-importing package snapshots.
 
 ## Backup, restore, data directory
 Use sqlite3.Connection.backup() into new file; close and check identity, versions, integrity, FKs, and library content hashes. Restore with authorized maintenance lock/no other clients; first protect current DB, validate candidate, close handles/checkpoint sidecars, then replace via safe local filesystem operation and reopen. A corrupt/missing library must not stop GUI from opening recovery screens or operational DB use. A corrupt operational DB offers explicit recovery with temporary in-memory/degraded UI if needed, never silently rewrite history. No cross-DB transaction needed for library alone. Backup/restore operations require explicit paths and must not overwrite unrelated destinations.

@@ -1,0 +1,103 @@
+"""The Flask application factory, request protections and safe error pages."""
+
+from hmac import compare_digest
+import logging
+from logging.handlers import RotatingFileHandler
+from secrets import token_hex
+import sqlite3
+
+from flask import Flask, Response, abort, render_template, request, session
+from werkzeug.exceptions import HTTPException
+
+from . import config
+from .config import Settings
+from .database import initialize
+from .domain import MissingRecord
+from .repository import Records
+from .routes import record_routes
+from .service import RecordService
+
+MESSAGES = {
+    400: ("Invalid request", "Reload the page and try the action again."),
+    404: ("Page or record unavailable", "Return to the records list to continue."),
+    405: ("Action unavailable", "Use the controls on the records page."),
+    413: ("Request too large", "Shorten the submitted text and try again."),
+    503: ("Database busy", "Wait a moment and try again."),
+    500: ("Something went wrong", "Check the local application log for details."),
+}
+
+
+def _log_to_disk(app: Flask, settings: Settings) -> None:
+    handler = RotatingFileHandler(settings.data_dir / "application.log", maxBytes=512_000, backupCount=2, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    app.logger.addHandler(handler)
+    app.logger.setLevel(logging.INFO)
+
+
+def create_app(settings: Settings | None = None, *, log_to_disk: bool = True) -> Flask:
+    """Initialize SQLite, set production security defaults, and register request handlers."""
+    settings = settings or Settings.load()
+    secret = initialize(settings.database)
+    app = Flask(__name__)
+    app.config.update(
+        DEBUG=False, SECRET_KEY=secret, TRUSTED_HOSTS=list(settings.trusted_hosts),
+        SESSION_COOKIE_NAME=f"{config.IDENTIFIER}_session", SESSION_COOKIE_HTTPONLY=True,
+        SESSION_COOKIE_SAMESITE="Strict", SESSION_COOKIE_SECURE=settings.secure_cookie,
+        MAX_CONTENT_LENGTH=64 * 1024, MAX_FORM_MEMORY_SIZE=64 * 1024, MAX_FORM_PARTS=16,
+        PROPAGATE_EXCEPTIONS=False,
+    )
+    app.jinja_env.globals.update(app_name=config.NAME, app_description=config.DESCRIPTION, csrf_token=_csrf_token)
+    if log_to_disk:
+        _log_to_disk(app, settings)
+    app.register_blueprint(record_routes(RecordService(Records(settings.database))))
+
+    @app.before_request
+    def verify_submission() -> None:
+        if request.routing_exception is not None or request.method in {"GET", "HEAD", "OPTIONS"}:
+            return
+        expected = session.get("csrf")
+        supplied = request.form.get("csrf", "")
+        if not expected or not supplied.isascii() or not compare_digest(expected, supplied):
+            abort(400)
+
+    @app.after_request
+    def protect(response: Response) -> Response:
+        response.headers.update({
+            "Content-Security-Policy": "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+            "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+            "Referrer-Policy": "no-referrer", "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+            "Cache-Control": "no-store",
+        })
+        return response
+
+    def error_page(status: int, response: Response | None = None) -> Response:
+        title, message = MESSAGES.get(status, ("Request could not be completed", "Return to the records list to continue."))
+        if response is None:
+            response = app.response_class(status=status)
+        response.set_data(render_template("error.html", title=title, message=message))
+        response.content_type = "text/html; charset=utf-8"
+        return response
+
+    @app.errorhandler(HTTPException)
+    def http_error(error: HTTPException) -> Response:
+        return error_page(error.code or 500, error.get_response())
+
+    @app.errorhandler(MissingRecord)
+    def missing_record(_error: MissingRecord) -> Response:
+        return error_page(404)
+
+    @app.errorhandler(sqlite3.OperationalError)
+    def storage_error(error: sqlite3.OperationalError) -> Response:
+        app.logger.exception("SQLite operation failed")
+        if (getattr(error, "sqlite_errorcode", 0) & 0xFF) in {sqlite3.SQLITE_BUSY, sqlite3.SQLITE_LOCKED}:
+            return error_page(503)
+        return error_page(500)
+
+    return app
+
+
+def _csrf_token() -> str:
+    """Use a random token bound to the current signed session cookie."""
+    if "csrf" not in session:
+        session["csrf"] = token_hex(32)
+    return session["csrf"]

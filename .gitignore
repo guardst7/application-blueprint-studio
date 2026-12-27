@@ -7,5 +7,9 @@ __pycache__/
 *.egg-info/
 .venv/
 .tools/
+/.abs-data/
+/db/.abs-install-state.json
+/db/.*.maintenance
+/db/.job-*
 build/
 dist/

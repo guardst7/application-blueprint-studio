@@ -7,6 +7,12 @@ Executable name `abs-studio`; source equivalent `python -m application_blueprint
 | gui | desktop interface |
 | doctor | check Python/Tk/SQLite, dirs, database state, external tools; no mutation |
 | blueprint list | available versions, digest, compatibility and lifecycle |
+| blueprint metadata show --id KEY | all editable discovery fields for one blueprint |
+| blueprint metadata update --id KEY [--name TEXT] [--description TEXT] [--category NAME] [--technology NAME] [--platform NAME] [--keyword TEXT] [--generation-instructions TEXT] [--prerequisites TEXT] | update supplied values; repeat technology/platform/keyword options for multiple values |
+| blueprint metadata clear --id KEY --field FIELD | clear selected text fields or associations without deleting the blueprint |
+| blueprint metadata search [--query TEXT] [--category NAME] [--technology NAME] [--platform NAME] [--keyword TEXT] | combine case-insensitive text search and exact filters, returning full metadata |
+| blueprint metadata catalog --kind category|technology|platform|keyword [--operation list|add|rename|remove] [--name NAME] [--new-name NAME] | maintain shared lookup values |
+| blueprint metadata associate --id KEY --kind technology|platform|keyword --name LABEL [--remove] | add or remove one lookup assignment; `--keyword` in metadata update also creates or reuses a keyword |
 | blueprint show --id KEY --version VER [--files] | metadata/inventory; no content load for inventory |
 | blueprint inspect --id KEY --version VER --path REL | selected file preview/metadata, bounded |
 | blueprint validate --source PATH | validate directory/ZIP without installation/execution |
@@ -28,6 +34,8 @@ Executable name `abs-studio`; source equivalent `python -m application_blueprint
 | database initialize --database application|blueprints --confirm | explicitly create missing DB; no overwrite |
 
 `--allow-execute` authorizes reviewed required commands in selected blueprint (not arbitrary extra steps, network, installs or remote Git). CLI preflight fails if command missing/incompatible. `--confirm` authorizes named operation; never use implicit yes in JSON mode. Git init/commit only from explicit true values; no global config or remote. No command silently migrates or restores an incompatible DB; ordinary supported numbered migration can occur only with documented maintenance policy/backup and notification, not changing project files.
+
+Discovery example: `abs-studio --json blueprint metadata search --query desktop --category "Desktop App" --technology Python`. The machine-readable `data.blueprints` array includes the blueprint identifier and all metadata fields, including generation instructions and prerequisites. Catalog values are available with `blueprint metadata catalog --kind keyword` (or the other three kinds); `--category`, `--technology`, `--platform`, and `--keyword` filters resolve normalized lookup labels. Individual assignments can be managed with `blueprint metadata associate`.
 
 ## Machine response
 All headless commands in JSON mode emit one object:

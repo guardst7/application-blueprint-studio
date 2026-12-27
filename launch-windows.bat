@@ -16,7 +16,7 @@ if not "%exit_code%"=="0" (
 )
 
 set "PYTHONPATH=%~dp0src"
-"%python%" -P -m application_blueprint_studio gui
+"%python%" -P -m application_blueprint_studio --data-dir "%~dp0db" gui
 set "exit_code=%errorlevel%"
 if "%exit_code%"=="0" exit /b 0
 

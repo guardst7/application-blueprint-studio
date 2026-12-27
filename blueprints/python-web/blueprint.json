@@ -1,0 +1,20 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "python-web",
+  "version": "1.0.0",
+  "display_name": "Python Web Application",
+  "description": "Local Flask and Waitress application with SQLite, responsive pages and a working records example.",
+  "category": "web",
+  "target_platforms": ["windows", "linux"],
+  "mandatory_features": ["web-server", "sqlite", "migrations", "crud", "themes", "form-validation", "logging", "security", "testing", "docs"],
+  "tools": [{"id": "python", "executable": "python", "requirement": "Python 3.12+ with SQLite 3.38+"}],
+  "file_rules": [
+    {"path": "src/__PROJECT_ID__/config.py", "mode": "render"},
+    {"path": "scripts/project.py", "mode": "render"},
+    {"path": "README.md", "mode": "render"},
+    {"path": "LICENSE", "mode": "render"}
+  ],
+  "checks": [
+    {"id": "compile-and-test", "phase": "generation", "platforms": ["windows", "linux"], "tool": "python", "argv": ["scripts/check.py"], "cwd": ".", "timeout_seconds": 60}
+  ]
+}

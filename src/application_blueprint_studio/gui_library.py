@@ -20,6 +20,8 @@ class LibraryView:
         self.studio = app.studio
         self.repository = self.studio.library
         self.rows = {}
+        self.meta_rows = {}
+        self.search_keys = None
         self.current = None
         body = app.body
         top = ttk.Frame(body)
@@ -34,6 +36,7 @@ class LibraryView:
         self.filter = tk.StringVar(search)
         ttk.Entry(search, textvariable=self.filter, width=24).pack(side="left")
         self.filter.trace_add("write", lambda *_: self.display_versions())
+        ttk.Button(search, text="Metadata search…", command=self.metadata_search).pack(side="left", padx=6)
         self.notice = ttk.Label(search, text="", wraplength=390)
         self.notice.pack(side="left", padx=(9, 0))
         self.empty_import_button = ttk.Button(search, text="Import Blueprint…", command=lambda: self.import_package(False))
@@ -43,7 +46,7 @@ class LibraryView:
         details = ttk.Frame(split)
         split.add(listing, weight=1)
         split.add(details, weight=2)
-        self.table = app.table(listing, ("Blueprint", "Version", "Lifecycle", "Digest"), (190, 80, 110, 250), height=5)
+        self.table = app.table(listing, ("Blueprint", "Category", "Summary", "Version", "Lifecycle"), (180, 110, 250, 75, 90), height=5)
         self.table.bind("<<TreeviewSelect>>", self.load_selected)
         actions = ttk.Frame(details)
         actions.pack(fill="x", pady=(7, 4))
@@ -52,9 +55,12 @@ class LibraryView:
         self.tabs.pack(fill="both", expand=True)
         description = ttk.Frame(self.tabs, padding=6)
         files = ttk.Frame(self.tabs, padding=6)
+        metadata = ttk.Frame(self.tabs, padding=6)
         self.tabs.add(description, text="Overview and evidence")
         self.tabs.add(files, text="File inventory")
+        self.tabs.add(metadata, text="Discovery metadata")
         self.description = app.text(description, "Select a version to view its metadata and evidence.", height=9)
+        self._build_metadata(metadata)
         file_grid = ttk.Panedwindow(files, orient="horizontal")
         file_grid.pack(fill="both", expand=True)
         file_list = ttk.Frame(file_grid)
@@ -76,14 +82,264 @@ class LibraryView:
         self.files.bind("<<TreeviewSelect>>", self.inspect)
         self.refresh()
 
+    def _build_metadata(self, parent) -> None:
+        """Build separate read-only and editable presentations for metadata."""
+        self.metadata_readonly = ttk.Frame(parent)
+        self.metadata_editor = ttk.Frame(parent)
+        self.metadata_readonly.pack(fill="both", expand=True)
+        self.readonly_fields = {}
+        read_actions = ttk.Frame(self.metadata_readonly)
+        read_actions.grid(row=0, column=0, columnspan=2, sticky="e", pady=(0, 2))
+        self.edit_button = ttk.Button(read_actions, text="Edit", command=self.edit_metadata)
+        self.edit_button.pack(side="right")
+        fields = ("name", "category", "technologies", "platforms", "keywords", "description",
+                  "generation_instructions", "prerequisites")
+        for row, key in enumerate(fields, 1):
+            label = {"keywords": "Keywords / Tags", "prerequisites": "Prerequisites / Requirements"}.get(
+                key, key.replace("_", " ").title())
+            ttk.Label(self.metadata_readonly, text=label).grid(row=row, column=0, sticky="nw", padx=4, pady=1)
+            height = 2 if key in {"description", "generation_instructions", "prerequisites"} else 1
+            widget = tk.Text(self.metadata_readonly, height=height, wrap="word", padx=6, pady=3,
+                             relief="solid", borderwidth=1, state="disabled",
+                             background=self.app.palette["field"], foreground=self.app.palette["text"])
+            widget.grid(row=row, column=1, sticky="ew", padx=4, pady=1)
+            self.readonly_fields[key] = widget
+        self.metadata_readonly.columnconfigure(1, weight=1)
+
+        form = self.metadata_editor
+        self.meta_vars = {key: tk.StringVar(parent) for key in ("name", "category")}
+        for row, key in enumerate(("name", "category")):
+            ttk.Label(form, text=key.replace("_", " ").title()).grid(row=row, column=0, sticky="w", padx=4, pady=3)
+            if key == "category":
+                self.category_box = ttk.Combobox(form, textvariable=self.meta_vars[key], state="readonly")
+                self.category_box.grid(row=row, column=1, sticky="ew", padx=4, pady=3)
+            else:
+                ttk.Entry(form, textvariable=self.meta_vars[key]).grid(row=row, column=1, sticky="ew", padx=4, pady=3)
+        form.columnconfigure(1, weight=1)
+        self.lookup_catalogs = {}
+        self.lookup_widgets = {}
+        self.current_metadata = {}
+        lookup_tabs = ttk.Notebook(form)
+        lookup_tabs.grid(row=2, column=0, columnspan=2, sticky="nsew", padx=4, pady=3)
+        for kind in ("technology", "platform", "keyword"):
+            page = ttk.Frame(lookup_tabs, padding=4)
+            lookup_tabs.add(page, text={"technology": "Technologies", "platform": "Platforms", "keyword": "Keywords / Tags"}[kind])
+            filter_var = tk.StringVar(page)
+            ttk.Label(page, text="Find").grid(row=0, column=0, sticky="w")
+            ttk.Entry(page, textvariable=filter_var, width=18).grid(row=0, column=1, sticky="ew", padx=4)
+            available = tk.Listbox(page, selectmode="extended", exportselection=False, height=4)
+            assigned = tk.Listbox(page, selectmode="extended", exportselection=False, height=4)
+            available.grid(row=1, column=0, columnspan=2, sticky="nsew", padx=(0, 4), pady=3)
+            assigned.grid(row=1, column=3, columnspan=2, sticky="nsew", padx=(4, 0), pady=3)
+            ttk.Label(page, text="Available").grid(row=2, column=0, sticky="w")
+            ttk.Label(page, text="Assigned").grid(row=2, column=3, sticky="w")
+            ttk.Button(page, text="Assign", command=lambda k=kind: self.change_associations(k, True)).grid(row=1, column=2, padx=2)
+            ttk.Button(page, text="Remove", command=lambda k=kind: self.change_associations(k, False)).grid(row=2, column=2, padx=2)
+            for column in (0, 1, 3, 4):
+                page.columnconfigure(column, weight=1)
+            page.rowconfigure(1, weight=1)
+            filter_var.trace_add("write", lambda *_args, k=kind: self.populate_lookup(k))
+            self.lookup_widgets[kind] = {"available": available, "assigned": assigned, "filter": filter_var}
+        self.meta_text = {}
+        for row, key in enumerate(("description", "generation_instructions", "prerequisites"), 3):
+            label = {"prerequisites": "Prerequisites / Requirements"}.get(key, key.replace("_", " ").title())
+            ttk.Label(form, text=label).grid(row=row, column=0, sticky="nw", padx=4, pady=3)
+            widget = tk.Text(form, height=2, wrap="word", undo=True)
+            widget.grid(row=row, column=1, sticky="nsew", padx=4, pady=3)
+            self.meta_text[key] = widget
+        form.rowconfigure(2, weight=1)
+        actions = ttk.Frame(form)
+        actions.grid(row=6, column=0, columnspan=2, sticky="e", pady=(4, 0))
+        ttk.Button(actions, text="Save", command=self.save_metadata).pack(side="right", padx=(5, 0))
+        ttk.Button(actions, text="Cancel", command=self.cancel_metadata).pack(side="right")
+
+    def _display_saved_metadata(self, item: dict) -> None:
+        """Render all eight persisted fields as disabled text boxes."""
+        values = dict(item)
+        for key in ("technologies", "platforms", "keywords"):
+            values[key] = ", ".join(item.get(key, []))
+        for key, widget in self.readonly_fields.items():
+            widget.configure(state="normal")
+            widget.delete("1.0", "end")
+            widget.insert("1.0", values.get(key) or "")
+            widget.configure(state="disabled")
+
+    def _set_metadata_mode(self, editing: bool) -> None:
+        """Show only the read-only presentation or the existing editor controls."""
+        if editing:
+            self.metadata_readonly.pack_forget()
+            self.metadata_editor.pack(fill="both", expand=True)
+        else:
+            self.metadata_editor.pack_forget()
+            self.metadata_readonly.pack(fill="both", expand=True)
+
+    def edit_metadata(self) -> None:
+        """Load the saved snapshot into the editor for a new edit session."""
+        if not self.current_metadata:
+            return
+        item = self.current_metadata
+        for name in self.meta_vars:
+            self.meta_vars[name].set(item.get(name) or "")
+        for name, widget in self.meta_text.items():
+            widget.delete("1.0", "end")
+            widget.insert("1.0", item.get(name) or "")
+        self.edit_associations = {field: list(item.get(field, []))
+                                  for field in ("technologies", "platforms", "keywords")}
+        for kind in self.lookup_widgets:
+            self.populate_lookup(kind)
+        self._set_metadata_mode(True)
+
+    def cancel_metadata(self) -> None:
+        """Discard staged edits and return to the last saved snapshot."""
+        self.edit_associations = {}
+        self._display_saved_metadata(self.current_metadata)
+        self._set_metadata_mode(False)
+
+    def _show_metadata(self, key: str) -> None:
+        """Load one blueprint and all current lookup values off the Tk thread."""
+        def load():
+            return {"item": self.studio.metadata.get(key),
+                    "catalogs": {kind: self.studio.metadata.catalog(kind)
+                                 for kind in ("category", "technology", "platform", "keyword")}}
+        def ready(bundle):
+            item = bundle["item"]
+            self._set_metadata_mode(False)
+            self.current_metadata_key = key
+            self.current_metadata = item
+            self.lookup_catalogs = bundle["catalogs"]
+            self.category_box.configure(values=("", *self.lookup_catalogs["category"]))
+            self._display_saved_metadata(item)
+            for kind in self.lookup_widgets:
+                self.populate_lookup(kind)
+        self.app.work("Loading blueprint discovery metadata", load, ready)
+
+    def populate_lookup(self, kind: str) -> None:
+        """Render searchable catalog values beside this blueprint's staged assignments."""
+        widgets = self.lookup_widgets[kind]
+        query = widgets["filter"].get().casefold().strip()
+        catalog = self.lookup_catalogs.get(kind, [])
+        field = {"technology": "technologies", "platform": "platforms", "keyword": "keywords"}[kind]
+        source = self.edit_associations if self.metadata_editor.winfo_manager() else self.current_metadata
+        assigned = set(source.get(field, []))
+        available = [value for value in catalog if value not in assigned and query in value.casefold()]
+        widgets["available"].delete(0, "end")
+        widgets["assigned"].delete(0, "end")
+        for value in available:
+            widgets["available"].insert("end", value)
+        for value in sorted(assigned, key=str.casefold):
+            widgets["assigned"].insert("end", value)
+
+    def change_associations(self, kind: str, add: bool) -> None:
+        """Stage selected lookup assignments until Save is clicked."""
+        if not getattr(self, "current_metadata_key", None) or not self.metadata_editor.winfo_manager():
+            return
+        widget = self.lookup_widgets[kind]["available" if add else "assigned"]
+        values = [widget.get(index) for index in widget.curselection()]
+        if not values:
+            self.app.status.set("Select one or more lookup values first.")
+            return
+        field = {"technology": "technologies", "platform": "platforms", "keyword": "keywords"}[kind]
+        assigned = set(self.edit_associations.get(field, []))
+        assigned.update(values) if add else assigned.difference_update(values)
+        self.edit_associations[field] = sorted(assigned, key=str.casefold)
+        self.populate_lookup(kind)
+
+    def _metadata_saved(self, item: dict) -> None:
+        """Refresh the saved snapshot and return the screen to read-only mode."""
+        self.current_metadata = item
+        self.edit_associations = {}
+        self.meta_rows[item["blueprint_id"]] = item
+        self.display_versions()
+        self._display_saved_metadata(item)
+        self._set_metadata_mode(False)
+        for kind in self.lookup_widgets:
+            self.populate_lookup(kind)
+        self.app.status.set(f"Saved metadata for {item['name']}")
+
+    def save_metadata(self) -> None:
+        """Persist every staged field through the existing metadata repository."""
+        blueprint_key = getattr(self, "current_metadata_key", None)
+        if not blueprint_key or not self.metadata_editor.winfo_manager():
+            return
+        values = {"name": self.meta_vars["name"].get(),
+                  "category": self.meta_vars["category"].get() or None}
+        for field in ("technologies", "platforms", "keywords"):
+            values[field] = list(self.edit_associations.get(field, []))
+        for key, widget in self.meta_text.items():
+            values[key] = widget.get("1.0", "end-1c")
+        self.app.work("Saving blueprint discovery metadata",
+                      lambda: self.studio.metadata.update(blueprint_key, values), self._metadata_saved)
+
+    def manage_catalog(self) -> None:
+        """Add, rename, or remove one shared category, technology, or platform value."""
+        kind = simpledialog.askstring("Metadata catalog", "Catalog: category, technology, platform, or keyword", parent=self.app.root)
+        if kind not in {"category", "technology", "platform", "keyword"}:
+            return
+        action = simpledialog.askstring("Metadata catalog", "Operation: list, add, rename, or remove", parent=self.app.root)
+        if action not in {"list", "add", "rename", "remove"}:
+            return
+        if action == "list":
+            self.app.work("Listing metadata catalog", lambda: self.studio.metadata.catalog(kind),
+                          lambda values: self.app.detail(f"{kind.title()} catalog", values))
+            return
+        name = simpledialog.askstring("Metadata catalog", "Existing or new value", parent=self.app.root)
+        if not name:
+            return
+        new_name = simpledialog.askstring("Rename catalog value", "New value", parent=self.app.root) if action == "rename" else None
+        def completed(values):
+            self._show_metadata(getattr(self, "current_metadata_key", "")) if getattr(self, "current_metadata_key", None) else None
+            self.app.status.set(f"Updated {kind} catalog")
+        self.app.work("Maintaining metadata catalog", lambda: self.studio.metadata.maintain_catalog(kind, action, name, new_name), completed)
+
+    def metadata_search(self) -> None:
+        """Open a free-text query with lookup-backed structured search filters."""
+        def ready(catalogs):
+            window = tk.Toplevel(self.app.root)
+            window.title("Search blueprint metadata")
+            window.transient(self.app.root)
+            window.resizable(False, False)
+            body = ttk.Frame(window, padding=10)
+            body.pack(fill="both", expand=True)
+            query = tk.StringVar(window)
+            ttk.Label(body, text="Text search").grid(row=0, column=0, sticky="w", padx=4, pady=3)
+            ttk.Entry(body, textvariable=query, width=30).grid(row=0, column=1, sticky="ew", padx=4, pady=3)
+            selectors = {}
+            for row, kind in enumerate(("category", "technology", "platform", "keyword"), 1):
+                ttk.Label(body, text=kind.title()).grid(row=row, column=0, sticky="w", padx=4, pady=3)
+                value = tk.StringVar(window)
+                selectors[kind] = value
+                ttk.Combobox(body, textvariable=value, state="readonly", values=("", *catalogs[kind]), width=28).grid(
+                    row=row, column=1, sticky="ew", padx=4, pady=3)
+            actions = ttk.Frame(body)
+            actions.grid(row=5, column=0, columnspan=2, sticky="e", pady=(7, 0))
+            def run_search():
+                text = query.get()
+                params = {"category": selectors["category"].get() or None,
+                          "technology": selectors["technology"].get() or None,
+                          "platform": selectors["platform"].get() or None,
+                          "keyword": selectors["keyword"].get() or None}
+                window.destroy()
+                def complete(results):
+                    self.search_keys = {item["blueprint_id"] for item in results}
+                    self.display_versions()
+                    self.notice.configure(text=f"{len(self.search_keys)} blueprint(s) match metadata filters")
+                self.app.work("Searching blueprint metadata", lambda: self.studio.metadata.search(text, **params), complete)
+            ttk.Button(actions, text="Cancel", command=window.destroy).pack(side="right", padx=(5, 0))
+            ttk.Button(actions, text="Search", command=run_search).pack(side="right")
+            window.bind("<Return>", lambda _event: run_search())
+        self.app.work("Loading metadata search catalogs", lambda: {kind: self.studio.metadata.catalog(kind)
+            for kind in ("category", "technology", "platform", "keyword")}, ready)
+
     def refresh(self, *, imported: str | None = None) -> None:
         """Refresh version metadata without fetching blueprint contents."""
         def ready(items):
-            self.rows = {str(item["version_id"]): item for item in items}
-            self.notice.configure(text="Versions installed" if items else "Library is empty. Import a package to get started.")
+            self.rows = {str(item["version_id"]): item for item in items["versions"]}
+            self.meta_rows = {item["blueprint_id"]: item for item in items["metadata"]}
+            self.search_keys = None
+            self.notice.configure(text="Versions installed" if self.rows else "Library is empty. Import a package to get started.")
             if imported:
                 self.notice.configure(text=f"Imported {imported}. You can now choose it in New Project.")
-            if not items:
+            if not self.rows:
                 self.empty_import_button.pack(side="right")
             else:
                 self.empty_import_button.pack_forget()
@@ -93,7 +349,7 @@ class LibraryView:
             self.notice.configure(text=str(error))
             self.app.set_text(self.description, "Open Settings → Administration → Data Management to check or restore the library database.")
 
-        self.app.work("Reading blueprint inventory", self.repository.versions, ready, unavailable)
+        self.app.work("Reading blueprint inventory", lambda: {"versions": self.repository.versions(), "metadata": self.studio.metadata.list()}, ready, unavailable)
 
     def display_versions(self) -> None:
         """Apply the local filter and retain a previously selected version if visible."""
@@ -101,10 +357,14 @@ class LibraryView:
         query = self.filter.get().casefold().strip()
         self.table.delete(*self.table.get_children())
         for identifier, item in self.rows.items():
+            if self.search_keys is not None and item["blueprint_id"] not in self.search_keys:
+                continue
             if query and query not in f"{item['blueprint_id']} {item['version']}".casefold():
                 continue
             lifecycle = "Active" if item["active"] else "Certified" if item["policy_version"] == POLICY else "Imported"
-            self.table.insert("", "end", iid=identifier, values=(item["blueprint_id"], item["version"], lifecycle, item["digest"][:24]))
+            meta = self.meta_rows.get(item["blueprint_id"], {})
+            self.table.insert("", "end", iid=identifier, values=(meta.get("name") or item["blueprint_id"],
+                meta.get("category") or "Uncategorized", meta.get("description", "")[:90], item["version"], lifecycle))
         if selected and self.table.exists(selected[0]):
             self.table.selection_set(selected[0])
         elif self.table.get_children():
@@ -135,6 +395,7 @@ class LibraryView:
                 self.files.insert(parent, "end", iid=path["path"], text=name, values=(path["kind"], path["size"]))
             self.app.set_text(self.preview, "Select one file for a bounded preview.")
             self.app.set_text(self.description, {key: entry for key, entry in value.items() if key != "files"})
+            self._show_metadata(item["blueprint_id"])
 
         self.app.work("Reading version metadata", lambda: self.repository.describe(item["blueprint_id"], item["version"], files=True), ready)
 

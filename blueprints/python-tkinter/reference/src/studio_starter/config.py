@@ -8,3 +8,4 @@ DESCRIPTION = "A practical desktop starter with a local record library"
 LICENSE = "proprietary"
 INITIAL_THEME = "system"
 INCLUDE_DEMO = False
+INCLUDE_RELATIONAL = True

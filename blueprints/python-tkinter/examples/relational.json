@@ -1,0 +1,17 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "python-tkinter",
+  "repository_parent": "__ABS_TEST_ROOT__",
+  "project": {
+    "name": "Collections Desk",
+    "slug": "collections-desk",
+    "identifier": "collections_desk",
+    "version": "0.1.0",
+    "author": "Example Owner",
+    "description": "A desktop record library with related collections and items",
+    "license": "MIT"
+  },
+  "targets": ["windows", "linux"],
+  "options": {"include_relational_example": true},
+  "git": {"initialize": false, "initial_commit": false}
+}

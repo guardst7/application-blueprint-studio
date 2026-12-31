@@ -1,0 +1,49 @@
+{
+  "browser": "Brave 159.1.101.68",
+  "devToolsProduct": "Chrome/159.0.8154.113",
+  "executable": "C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe",
+  "node": "v24.20.0",
+  "project": "C:/Repos/workspace-field-notes",
+  "release": "c6a9ab84066291cd2a5b0edcaa47d3106ff40babb6c46e57a5b0d3426e33d0e9",
+  "previousRelease": "6b7c04d83e050f82fad0331a7729aaa425be107703aa247d1821f1c281c6cd9b",
+  "checks": [
+    {
+      "check": "Nested manifest, installability and worker scope",
+      "identity": "http://127.0.0.1:56378/preview/workspace/?app=workspace-field-notes",
+      "scope": "http://127.0.0.1:56378/preview/workspace/"
+    },
+    {
+      "check": "Installed through Brave UI and launched the original release in a standalone window",
+      "manifestId": "http://127.0.0.1:56378/preview/workspace/?app=workspace-field-notes",
+      "appId": "bkjeliimonjaaehedkdjnbhddgpjlppd"
+    },
+    {
+      "check": "Record and preferences stored in the app’s localStorage namespace"
+    },
+    {
+      "check": "Cancel left the original release running. Approval applied the corrected release in the installed app and preserved localStorage",
+      "from": "6b7c04d83e050f82fad0331a7729aaa425be107703aa247d1821f1c281c6cd9b",
+      "to": "c6a9ab84066291cd2a5b0edcaa47d3106ff40babb6c46e57a5b0d3426e33d0e9"
+    },
+    {
+      "check": "Windows shortcut reopened the installed Brave app in its standalone window with the server stopped",
+      "serverConnection": "ECONNREFUSED",
+      "visibleRecord": "Brave offline record",
+      "offlineStatus": "Ready offline"
+    },
+    {
+      "check": "Cold offline direct links opened their intended pages in fresh Brave tabs",
+      "serverConnection": "ECONNREFUSED",
+      "routes": {
+        "#data": "Saved record visible",
+        "#settings": "Warm Coral Light selected and compact record spacing checked"
+      },
+      "offlineStatus": "Ready offline"
+    }
+  ],
+  "verificationNotes": [
+    "Brave did not expose the DevTools PWA.install command. Installation used Brave’s native prompt in an isolated profile.",
+    "After the update, the driver stopped while comparing the structure of the connection-refused error. The driver now tests the error code. The same profile was used for the standalone shortcut and direct-link checks, which were verified in Brave’s native UI with the loopback server confirmed off."
+  ],
+  "errors": []
+}

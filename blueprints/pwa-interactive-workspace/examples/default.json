@@ -1,0 +1,18 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "pwa-interactive-workspace",
+  "blueprint_version": "1.0.1",
+  "repository_parent": "__ABS_TEST_ROOT__",
+  "project": {
+    "name": "Workspace Field Notes",
+    "slug": "workspace-field-notes",
+    "identifier": "workspace_field_notes",
+    "version": "1.0.0",
+    "author": "",
+    "description": "A local workspace for organizing notes and trying reusable controls.",
+    "license": "MIT"
+  },
+  "targets": ["windows", "linux"],
+  "options": {},
+  "git": {"initialize": false, "initial_commit": false}
+}

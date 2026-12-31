@@ -1,0 +1,13 @@
+# Running and deploying
+
+Use the Windows or Linux launcher from README, or run `node build/serve.mjs`. An optional port and slash-delimited mount allow serving at another local URL. Keep the terminal open. Use Ctrl+C to stop.
+
+Run `node build/build.mjs` and publish the contents of its printed `dist/<release>/` directory together. The same bytes run at the domain root or a subdirectory on static hosts that serve `index.html` for directory URLs. Use a trailing slash on directory URLs. Set JavaScript MIME types for `.mjs` and `.js`, and `application/manifest+json` for `.webmanifest`. Serve the HTML, worker and worker’s modules with revalidation or a short cache lifetime. Serve over HTTPS in production. Loopback HTTP is suitable for local development. The app requires HTTP(S) to load browser modules and the service worker.
+
+The workspace uses hash navigation without rewrite rules. The manifest omits `id` so installation identity is the resolved deployment-relative `start_url` with its fixed app slug. Keep the slug and canonical deployment URL stable. Moving an app to a different path creates a different install and separate local data. Keep distinct apps at distinct deployment paths. Browser same-origin security rules still apply, so use a distinct origin for applications you do not trust.
+
+Install with the header’s Install app action. If the browser offers no in-page prompt, use its install or home-screen menu. The footer separately reports offline readiness. After it reads Ready offline, reload once to confirm the worker controls the page. Stop the local server, open a fresh tab directly at the manifest start URL with `#settings` appended, and confirm Settings opens. Reopen the installed app offline and check that saved settings and records are available.
+
+When assets or worker source change, the build creates a new content-derived release. Publish the complete build together. The new worker downloads every expected asset and verifies its digest before installation completes. The current cache serves its coherent release while the update waits. Review and confirm the update to reload the approving window. If all app tabs are closed, browser lifecycle rules can activate the update automatically. Other open tabs are not force-reloaded. The new worker prunes valid older cache keys for its own slug and full deployment URL.
+
+When an update does not appear, check that the new worker and its modules are served with the correct MIME types and that all assets belong to the same release. Check the worker registration in browser developer tools and return to the tab online to trigger an update check. When storage is blocked or the browser profile is cleared, local data may be unavailable.

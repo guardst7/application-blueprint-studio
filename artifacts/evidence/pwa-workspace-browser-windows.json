@@ -1,0 +1,61 @@
+{
+  "browser": "Chrome/160.0.8195.45",
+  "node": "v24.20.0",
+  "project": "C:/Repos/workspace-field-notes",
+  "release": "6b7c04d83e050f82fad0331a7729aaa425be107703aa247d1821f1c281c6cd9b",
+  "checks": [
+    {
+      "check": "Nested manifest, installability and worker scope",
+      "identity": "http://127.0.0.1:61580/preview/workspace/?app=workspace-field-notes",
+      "scope": "http://127.0.0.1:61580/preview/workspace/"
+    },
+    {
+      "check": "Desktop workspace and both disclosures"
+    },
+    {
+      "check": "Record validation, create, selection, safe view, edit, cancel and persistence"
+    },
+    {
+      "check": "All six themes switch immediately and settings survive navigation",
+      "colors": [
+        [
+          "Open Foto Touch Default",
+          "#101418"
+        ],
+        [
+          "Forest Mint Dark",
+          "#101A18"
+        ],
+        [
+          "Slate Blue Dark",
+          "#111923"
+        ],
+        [
+          "Slate Blue Light",
+          "#F2F5F9"
+        ],
+        [
+          "Warm Coral Dark",
+          "#261915"
+        ],
+        [
+          "Warm Coral Light",
+          "#F7EBE4"
+        ]
+      ]
+    },
+    {
+      "check": "Keyboard tabs, disclosures and all functional control input types",
+      "nativeArrow": true
+    },
+    {
+      "check": "Tablet and 390px phone layouts, touch navigation and generated About metadata"
+    },
+    {
+      "check": "Mixed release rejection, consent, activation and exact cache cleanup"
+    }
+  ],
+  "errors": [
+    "AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:\n+ actual - expected\n\n+ 'net::ERR_CONNECTION_REFUSED'\n- undefined\n\n    at navigate (file:///C:/Repos/application-blueprint-studio/tests/pwa_workspace_browser.mjs:107:12)\n    at async file:///C:/Repos/application-blueprint-studio/tests/pwa_workspace_browser.mjs:293:3"
+  ]
+}

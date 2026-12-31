@@ -1,5 +1,9 @@
 # Handoff
 
+## PWA – Interactive Workspace 1.0.1
+
+Version 1.0.1 is installed in the checkout's `db/blueprints.db` alongside the original 1.0.0. Workspace Field Notes has the correction in place and its ABS provenance still identifies 1.0.0. Windows Brave verified installation, the update from the original build, standalone offline launch, and direct offline links to Data and Settings with saved values. See the [release record](TASK.md#pwa--interactive-workspace-101), [Brave evidence](artifacts/evidence/pwa-workspace-brave-windows.json), and [package build instructions](blueprints/pwa-interactive-workspace/README.md).
+
 ## Blueprint package metadata import
 
 Directory and ZIP imports accept optional package-root `blueprint-metadata.json`. New blueprints receive the supplied fields automatically. Existing blueprints get a comparison when supplied values differ. **Cancel Import** discards the operation, **Keep Existing** installs the package, and **Overwrite** installs the package and applies supplied fields. The shared import transaction keeps the package and its discovery metadata consistent. SQLite remains at schema v3 with the existing normalized relationships.

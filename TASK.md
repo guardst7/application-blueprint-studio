@@ -1,5 +1,18 @@
 # Implementation plan and tracker
 
+## PWA – Interactive Workspace 1.0.1
+
+- Built and imported `artifacts/blueprints/pwa-interactive-workspace-1.0.1.zip` into checkout-local `db/blueprints.db`. ZIP SHA-256 is `77140eeb55db4cfec87f6fca88af5949851803529882572ba11e206150ac5853`. Studio package digest is `965a5d9790b71232857ce7951d5fbd4a50d2ba125bfc00cf61a6a14915fe2f48`. Studio exported both installed versions as byte-identical copies of their ZIPs. The original 1.0.0 digest is `fc1ce65fed9d99ab29058a3dbb2fcb81150146eab82bf16ca40a5c55d4e364b8`. The live library passed `database check --database blueprints`.
+- Applied the existing correction and its regression assertions to `C:\Repos\workspace-field-notes` in `app/scope.mjs` and `tests/workspace.test.mjs`. `.abs-provenance.json`, `.abs-setup.json`, and `app/project.mjs` retained their exact bytes. The project still records 1.0.0 as its generating blueprint. On Windows with Node v24.20.0, `node --test tests/workspace.test.mjs` passed all five tests and `node build/build.mjs` produced all 16 static resources in `dist/c6a9ab84066291cd2a5b0edcaa47d3106ff40babb6c46e57a5b0d3426e33d0e9/`.
+- Verified Windows Brave 159.1.101.68 with the existing browser runner and Brave's native UI in an isolated profile. The app installed and opened standalone. With the original build running, declining the update kept it active and approving the update loaded the corrected release. The record, theme and compact spacing preference survived. With the server stopped and the loopback connection refused, the installed app reopened from its Windows shortcut. Fresh tabs opened `#data` and `#settings` directly and displayed their saved values. [Brave verification evidence](artifacts/evidence/pwa-workspace-brave-windows.json).
+- The runner's initial connection-refused assertion compared the whole nested error and stopped after the update. The assertion now checks the error code, and the offline checks were completed in the same profile through Brave's UI. No hosted release was published.
+
+Run the focused Windows verification from the Studio checkout. The runner serves the original generated build first and waits for installation through Brave's own prompt. It then switches to the corrected build at the same URL.
+
+```powershell
+node tests/pwa_workspace_browser.mjs C:/Repos/workspace-field-notes 'C:/Program Files/BraveSoftware/Brave-Browser/Application/brave.exe' artifacts/evidence .tools 6b7c04d83e050f82fad0331a7729aaa425be107703aa247d1821f1c281c6cd9b
+```
+
 ## Blueprint package metadata import
 
 - Implemented on `main` from `9a243a3`. Package validation, the library import transaction, the metadata repository, the CLI, and the desktop import flow now handle optional `blueprint-metadata.json`. Updated the package specification, developer guide, discovery metadata guide, and CLI specification. The migration schema and versioned blueprint packages retain their existing contents.

@@ -1,0 +1,34 @@
+{
+  "launchers": [
+    {
+      "launcher": "Windows batch",
+      "url": "http://127.0.0.1:49674/",
+      "http": 200
+    },
+    {
+      "launcher": "Git Bash on Windows",
+      "url": "http://127.0.0.1:49679/",
+      "http": 200
+    }
+  ],
+  "build": "Built 16 static resources in C:\\Repos\\workspace-field-notes\\dist\\6b7c04d83e050f82fad0331a7729aaa425be107703aa247d1821f1c281c6cd9b",
+  "files": {
+    "controls.mjs": "428575f898d1a2c9f6b0c3f514d964d56988c9d502e3a7154108cdf41207254f",
+    "icons/workspace-192.png": "6d1731434a133f01af0396f520babb0b10363f32d7487a30654bee1c1caff31b",
+    "icons/workspace-512.png": "16f90543984ea0295bbd2cc39096b86d6aab8c71f6b92aa003b9b1420e8cdd4a",
+    "index.html": "346c856bf789356bb3cf0bbfe306df280da410a54b338b80f7f82eb629b6d97d",
+    "LICENSE": "ca6add93789d0acd8586f2da2650326e983a87dd96ca7222eaf235560f58dc1b",
+    "manifest.webmanifest": "0baf42195a73e79fc5e55c462e2dd8f941263e72601a906125df6ec3b64fd0b4",
+    "palettes.mjs": "ec4133a9985ebee039bb636a47587351647dbca0d5cf300a0820459ab42734cc",
+    "project.mjs": "ea2bbda29f372f20b3ae608ba7c67f65eb4c06817b6dad5c998f701f09ff0887",
+    "pwa.mjs": "fa7911d7e24bd4ecdbad030d9b9e9d404fd5eb2137a32dff6ef2f545cf14797a",
+    "records.mjs": "613f5c176c05b6fce434e9fbd4afb5ebe9e420d2d44543ea46c1f9df94cffdfa",
+    "scope.mjs": "1d47eb74950996a80365487e41b89e685558743a4ccbe1deb84a677c8a5bd266",
+    "service-worker.js": "6411a8c3803799eb21cb11fdb678baf79657e1e6bb44154d6fcae86c4b47acea",
+    "storage.mjs": "87e5e1ac58016a6265929e08e9ee6a5bff120dd2e1893d731804077fefdb6ae1",
+    "theme.mjs": "4ac60d80f5b33fbf5cbbeafa6b8e1dac92a86547d41683083a69fa3e0d8d43d6",
+    "workspace.css": "cede5e9f71445e4c5badf8401691eb85bc6c9a010e5968aceac51cd39940c2a7",
+    "workspace.mjs": "09b77d10f150bc05dc81f1c2d4cedc88701c1af4c62801307d8dd1917bf71ac5"
+  },
+  "test_exit": 0
+}

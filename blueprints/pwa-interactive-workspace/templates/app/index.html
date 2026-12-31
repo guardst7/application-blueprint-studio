@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101418">
+  <title>{{ project.name | html_text }}</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/workspace-192.png">
+  <link rel="apple-touch-icon" href="./icons/workspace-192.png">
+  <link rel="stylesheet" href="./workspace.css">
+  <script type="module" src="./workspace.mjs"></script>
+</head>
+<body>
+  <header class="app-header">
+    <a class="brand" href="#workspace">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <span>{{ project.name | html_text }}</span>
+    </a>
+    <div class="actions">
+      <button id="navigation-toggle" aria-expanded="true" aria-controls="navigation">Navigation</button>
+      <button id="inspector-toggle" aria-expanded="true" aria-controls="inspector">Inspector</button>
+      <button id="install" hidden>Install app</button>
+    </div>
+  </header>
+  <div class="workspace-shell">
+    <nav id="navigation" aria-label="Main navigation">
+      <h2 class="eyebrow">Workspace</h2>
+      <a href="#workspace">Overview</a>
+      <a href="#data">Data management</a>
+      <a href="#controls">Controls</a>
+      <h2 class="eyebrow">Application</h2>
+      <a href="#settings">Settings</a>
+      <a href="#about">About</a>
+    </nav>
+    <main id="main">
+      <noscript>Enable JavaScript to use the workspace.</noscript>
+      <section id="workspace" class="page">
+        <header class="page-header">
+          <div><h1 tabindex="-1">Workspace</h1><p>A place to organize records and explore the application controls.</p></div>
+          <a class="button primary" href="#data">Open records</a>
+        </header>
+        <div class="summary-grid">
+          <article class="card"><h2>Records</h2><strong class="metric" id="record-count">–</strong><p id="record-summary"></p></article>
+          <article class="card"><h2>Appearance</h2><strong class="metric-text" id="current-theme"></strong><a href="#settings">Change appearance</a></article>
+        </div>
+        <section class="card activity">
+          <div class="row"><h2>Recent records</h2><a href="#data">View all</a></div>
+          <ul id="recent-records" class="clean-list"></ul>
+          <p id="no-recent" hidden>New records will appear here.</p>
+        </section>
+      </section>
+      <section id="data" class="page" hidden>
+        <header class="page-header">
+          <div><h1 tabindex="-1">Data management</h1><p>Manage the example records stored in this browser.</p></div>
+          <button class="primary" id="new-record">New record</button>
+        </header>
+        <div class="toolbar" role="group" aria-label="Record actions">
+          <button id="view-record" disabled>View</button>
+          <button id="edit-record" disabled>Edit</button>
+          <button id="delete-record" disabled>Delete</button>
+        </div>
+        <ul id="records" class="record-list clean-list" aria-label="Records"></ul>
+        <p id="no-records" hidden>No records. Use New record to add one.</p>
+      </section>
+      <section id="controls" class="page" hidden>
+        <header class="page-header"><div><h1 tabindex="-1">Controls</h1><p>Try the form inputs and inspect the result.</p></div></header>
+        <div class="tabs" role="tablist" aria-label="Control examples">
+          <button type="button" role="tab" id="input-tab" aria-selected="true" aria-controls="input-panel">Inputs</button>
+          <button type="button" role="tab" id="feedback-tab" aria-selected="false" aria-controls="feedback-panel" tabindex="-1">Feedback</button>
+        </div>
+        <div class="card tab-panel" role="tabpanel" id="input-panel" aria-labelledby="input-tab">
+          <form id="controls-form">
+            <label>Title<input name="title" required maxlength="80" value="Workspace example"></label>
+            <label>Notes<textarea name="notes" rows="3" maxlength="400"></textarea></label>
+            <label>Category<select name="category"><option>General</option><option>Reference</option></select></label>
+            <fieldset><legend>Presentation</legend>
+              <label class="inline"><input type="radio" name="presentation" value="List" checked>List</label>
+              <label class="inline"><input type="radio" name="presentation" value="Cards">Cards</label>
+            </fieldset>
+            <label class="inline"><input name="pinned" type="checkbox">Pin this example</label>
+            <label>Priority <output for="priority" id="priority-value">3</output>
+              <input id="priority" name="priority" type="range" min="1" max="5" value="3">
+            </label>
+            <div class="actions"><button class="primary">Preview values</button><button type="reset">Reset</button></div>
+          </form>
+        </div>
+        <div class="card tab-panel" role="tabpanel" id="feedback-panel" aria-labelledby="feedback-tab" tabindex="0" hidden>
+          <h2>Feedback</h2>
+          <p>Open the preview or expand the details to see two ways to show information on demand.</p>
+          <button id="show-preview">Open preview dialog</button>
+          <details><summary>About this example</summary><p>Changes in this example stay in the form until you leave or reload the application.</p></details>
+        </div>
+      </section>
+      <section id="settings" class="page" hidden>
+        <header class="page-header"><div><h1 tabindex="-1">Settings</h1><p>Changes apply immediately and are saved in this browser.</p></div></header>
+        <div class="card">
+          <h2>Appearance</h2>
+          <form id="preferences">
+            <label>Color scheme<select id="theme" name="theme"></select></label>
+            <label class="inline"><input id="compact" name="compact" type="checkbox">Use compact record spacing</label>
+            <button type="button" id="reset-preferences">Restore defaults</button>
+          </form>
+        </div>
+      </section>
+      <section id="about" class="page" hidden>
+        <header class="page-header"><div><h1 tabindex="-1">About</h1><p>Application details and offline access.</p></div></header>
+        <article class="card">
+          <h2>{{ project.name | html_text }}</h2>
+          <p>{{ project.description | html_text }}</p>
+          <dl><dt>Version</dt><dd id="version"></dd></dl>
+        </article>
+        <article class="card">
+          <h2>Installation and offline use</h2>
+          <p>Use Install app or your browser’s installation menu. Once the status reads Ready offline, you can open the application and manage local records without a connection.</p>
+          <p>Installation and offline caching require a supported browser and a secure connection or localhost.</p>
+        </article>
+      </section>
+    </main>
+    <aside id="inspector" aria-labelledby="inspector-title">
+      <h2 class="eyebrow" id="inspector-title">Inspector</h2>
+      <div class="inspector-card"><h3 id="context-title"></h3><p id="context-detail"></p></div>
+      <details open><summary>Local data</summary><p>Your records and preferences are stored in this browser profile.</p></details>
+    </aside>
+  </div>
+  <footer class="app-footer">
+    <span id="offline" role="status">Checking offline access…</span>
+    <span id="status" role="status"></span>
+  </footer>
+  <div id="update-notice" class="update-notice" hidden>
+    <span>A new release is ready.</span><button id="update" class="primary">Review update</button>
+  </div>
+  <dialog id="record-form-dialog" aria-labelledby="record-form-title">
+    <form id="record-form">
+      <h2 id="record-form-title"></h2>
+      <label>Name<input name="name" required maxlength="80" autofocus></label>
+      <label>Status<select name="state"><option>Planned</option><option>In progress</option><option>Complete</option></select></label>
+      <label>Notes<textarea name="notes" maxlength="400" rows="4"></textarea></label>
+      <div class="actions"><button class="primary">Save record</button><button type="button" data-close>Cancel</button></div>
+    </form>
+  </dialog>
+  <dialog id="record-view" aria-labelledby="record-view-title">
+    <h2 id="record-view-title"></h2><p id="record-view-state"></p><p class="preserve-lines" id="record-view-notes"></p>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </dialog>
+  <dialog id="record-confirm" aria-labelledby="record-confirm-title">
+    <h2 id="record-confirm-title">Delete record?</h2><p id="record-confirm-text"></p>
+    <form method="dialog" class="actions"><button value="cancel" autofocus>Cancel</button><button value="delete">Delete record</button></form>
+  </dialog>
+  <dialog id="control-preview" aria-labelledby="control-preview-title">
+    <h2 id="control-preview-title">Control values</h2><dl id="preview-values"></dl>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </dialog>
+  <dialog id="install-help" aria-labelledby="install-title">
+    <h2 id="install-title">Install this application</h2>
+    <p>Look for Install app, Install this site as an app, or Add to Home Screen in your browser menu. In Safari on iPhone or iPad, look in the Share menu.</p>
+    <form method="dialog"><button autofocus>Close</button></form>
+  </dialog>
+  <dialog id="update-confirm" aria-labelledby="update-title">
+    <h2 id="update-title">Update and reload?</h2>
+    <p>Save any open record edits first. This window will reload after the update activates.</p>
+    <form method="dialog" class="actions"><button value="cancel" autofocus>Later</button><button value="update" class="primary">Update now</button></form>
+  </dialog>
+</body>
+</html>

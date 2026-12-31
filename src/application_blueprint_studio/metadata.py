@@ -8,12 +8,54 @@ from .domain import StudioError
 from .repositories import Database
 
 TEXT_FIELDS = {"name", "description", "generation_instructions", "prerequisites"}
+METADATA_FIELDS = {
+    "name": "Name", "description": "Description", "category": "Category",
+    "technologies": "Technologies", "platforms": "Platforms", "keywords": "Keywords",
+    "generation_instructions": "Generation instructions", "prerequisites": "Prerequisites",
+}
+ASSOCIATIONS = {"technologies": "technology", "platforms": "platform", "keywords": "keyword"}
+CATALOG_FIELDS = {"category": "category", **ASSOCIATIONS}
 CATALOGS = {
     "category": ("metadata_categories", "category_id", None),
     "technology": ("metadata_technologies", "technology_id", "blueprint_metadata_technologies"),
     "platform": ("metadata_platforms", "platform_id", "blueprint_metadata_platforms"),
     "keyword": ("metadata_keywords", "keyword_id", "blueprint_metadata_keywords"),
 }
+ASCII_LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def package_metadata(values: object) -> dict:
+    """Validate a portable metadata object and trim its catalog labels."""
+    if not isinstance(values, dict) or values.keys() - METADATA_FIELDS.keys():
+        raise StudioError(2, "metadata-fields", "blueprint-metadata.json must be an object with supported metadata fields.")
+
+    def label(value: object, field: str) -> str:
+        if not isinstance(value, str) or not value.strip() or "\x00" in value:
+            raise StudioError(2, "metadata-catalog-name", f"{field} must use nonempty catalog names without NUL characters.",
+                              field=field)
+        return value.strip()
+
+    result = dict(values)
+    for field, value in values.items():
+        if field in TEXT_FIELDS:
+            if not isinstance(value, str):
+                raise StudioError(2, "metadata-text", f"{field} must be text.", field=field)
+        elif field == "category":
+            if value is not None:
+                result[field] = label(value, field)
+        else:
+            if not isinstance(value, list):
+                raise StudioError(2, "metadata-association", f"{field} must be an array of catalog names.", field=field)
+            result[field] = [label(item, field) for item in value]
+    return result
+
+
+def _catalog_value(connection: sqlite3.Connection, kind: str, name: str, *, create: bool = False) -> sqlite3.Row | None:
+    """Resolve a trimmed label with SQLite's catalog collation, optionally inserting it."""
+    table, id_column, _ = CATALOGS[kind]
+    if create:
+        connection.execute(f"INSERT INTO {table}(name) VALUES (?) ON CONFLICT(name) DO NOTHING", (name,))
+    return connection.execute(f"SELECT {id_column},name FROM {table} WHERE name=?", (name,)).fetchone()
 
 
 class MetadataRepository:
@@ -35,7 +77,7 @@ class MetadataRepository:
         if row is None:
             raise StudioError(3, "metadata-unavailable", "Metadata is not available for this blueprint.")
         result = dict(row)
-        for field, kind in (("technologies", "technology"), ("platforms", "platform"), ("keywords", "keyword")):
+        for field, kind in ASSOCIATIONS.items():
             table, id_column, relation = CATALOGS[kind]
             result[field] = [item[0] for item in connection.execute(
                 f"SELECT c.name FROM {relation} a JOIN {table} c USING({id_column}) "
@@ -54,44 +96,79 @@ class MetadataRepository:
 
     def update(self, key: str, values: dict) -> dict:
         """Replace supplied metadata fields; omitted fields retain their values."""
-        allowed = TEXT_FIELDS | {"category", "technologies", "platforms", "keywords"}
-        if not isinstance(values, dict) or set(values) - allowed:
+        if not isinstance(values, dict) or values.keys() - METADATA_FIELDS.keys():
             raise StudioError(2, "metadata-fields", "Use supported metadata fields only.")
         with self.database.connect(write=True) as connection:
             self._require_blueprint(connection, key)
             connection.execute("INSERT INTO blueprint_metadata(blueprint_key,name) VALUES (?,?) ON CONFLICT DO NOTHING", (key, key))
-            for field in TEXT_FIELDS & values.keys():
-                if not isinstance(values[field], str):
-                    raise StudioError(2, "metadata-text", f"{field} must be text.")
-                connection.execute(f"UPDATE blueprint_metadata SET {field}=? WHERE blueprint_key=?", (values[field], key))
-            if "category" in values:
-                category = values["category"]
-                category_id = None
-                if category:
-                    row = connection.execute("SELECT category_id FROM metadata_categories WHERE name=?", (category.strip(),)).fetchone()
-                    if not row:
-                        raise StudioError(2, "metadata-category", "Choose an existing category or maintain the category catalog first.")
-                    category_id = row[0]
-                connection.execute("UPDATE blueprint_metadata SET category_id=? WHERE blueprint_key=?", (category_id, key))
-            for field, kind in (("technologies", "technology"), ("platforms", "platform"), ("keywords", "keyword")):
-                if field not in values:
-                    continue
-                table, id_column, relation = CATALOGS[kind]
-                names = values[field]
-                if not isinstance(names, list) or any(not isinstance(name, str) for name in names):
-                    raise StudioError(2, "metadata-association", f"{field} must be a list of catalog names.")
-                connection.execute(f"DELETE FROM {relation} WHERE blueprint_key=?", (key,))
-                for name in dict.fromkeys(names):
-                    if kind == "keyword":
-                        label = name.strip()
-                        if not label:
-                            raise StudioError(2, "metadata-keywords", "Keywords must be nonempty text values.")
-                        connection.execute(f"INSERT INTO {table}(name) VALUES (?) ON CONFLICT(name) DO NOTHING", (label,))
-                    row = connection.execute(f"SELECT {id_column} FROM {table} WHERE name=?", (name.strip(),)).fetchone()
-                    if not row:
-                        raise StudioError(2, "metadata-catalog-value", f"Unknown {field[:-1]} value: {name}.")
-                    connection.execute(f"INSERT INTO {relation} VALUES (?,?)", (key, row[0]))
+            self.write_fields(connection, key, values)
             return self._read(connection, key)
+
+    @staticmethod
+    def write_fields(connection: sqlite3.Connection, key: str, values: dict, *, from_package: bool = False) -> None:
+        """Apply supplied fields to an existing metadata row in the caller's write transaction.
+
+        Validated package values may create any catalog entry and repeat equivalent names.
+        """
+        for field in TEXT_FIELDS & values.keys():
+            if not isinstance(values[field], str):
+                raise StudioError(2, "metadata-text", f"{field} must be text.")
+            connection.execute(f"UPDATE blueprint_metadata SET {field}=? WHERE blueprint_key=?", (values[field], key))
+        if "category" in values:
+            category = values["category"]
+            category_id = None
+            if category:
+                row = _catalog_value(connection, "category", category.strip(), create=from_package)
+                if not row:
+                    raise StudioError(2, "metadata-category", "Choose an existing category or maintain the category catalog first.")
+                category_id = row[0]
+            connection.execute("UPDATE blueprint_metadata SET category_id=? WHERE blueprint_key=?", (category_id, key))
+        for field, kind in ASSOCIATIONS.items():
+            if field not in values:
+                continue
+            _, _, relation = CATALOGS[kind]
+            names = values[field]
+            if not isinstance(names, list) or any(not isinstance(name, str) for name in names):
+                raise StudioError(2, "metadata-association", f"{field} must be a list of catalog names.")
+            connection.execute(f"DELETE FROM {relation} WHERE blueprint_key=?", (key,))
+            duplicate = " ON CONFLICT DO NOTHING" if from_package else ""
+            for name in dict.fromkeys(names):
+                if kind == "keyword" and not name.strip():
+                    raise StudioError(2, "metadata-keywords", "Keywords must be nonempty text values.")
+                row = _catalog_value(connection, kind, name.strip(), create=from_package or kind == "keyword")
+                if not row:
+                    raise StudioError(2, "metadata-catalog-value", f"Unknown {field[:-1]} value: {name}.")
+                connection.execute(f"INSERT INTO {relation} VALUES (?,?){duplicate}", (key, row[0]))
+
+    @staticmethod
+    def compare_package(connection: sqlite3.Connection, key: str, values: dict) -> dict:
+        """Compare supplied values with one installed metadata snapshot without writing."""
+        current = MetadataRepository._read(connection, key)
+        fields = {}
+        for field in METADATA_FIELDS:
+            existing = current[field]
+            incoming = values.get(field, existing)
+            details = {}
+            if field in CATALOG_FIELDS and field in values:
+                kind = CATALOG_FIELDS[field]
+                single = field == "category"
+                names = ([incoming] if incoming is not None else []) if single else incoming
+                # SQLite's built-in NOCASE folds ASCII letters only.
+                resolved = {}
+                for name in names:
+                    identity = name.translate(ASCII_LOWER)
+                    if identity not in resolved:
+                        row = _catalog_value(connection, kind, name)
+                        resolved[identity] = row["name"] if row else name
+                labels = [resolved[identity] for identity in sorted(resolved)]
+                before = ([existing] if existing is not None else []) if single else existing
+                before_set, after_set = set(before), set(labels)
+                details = {"added": [name for name in labels if name not in before_set],
+                           "removed": [name for name in before if name not in after_set]}
+                incoming = next(iter(labels), None) if single else labels
+            status = "omitted" if field not in values else "changed" if existing != incoming else "unchanged"
+            fields[field] = {"existing": existing, "incoming": incoming, "status": status, **details}
+        return fields
 
     def remove(self, key: str, fields: list[str]) -> dict:
         """Clear selected text fields or associations while retaining the blueprint."""

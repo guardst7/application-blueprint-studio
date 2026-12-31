@@ -10,6 +10,7 @@ import sqlite3
 from .contracts import POLICY
 from .domain import StudioError, canonical, digest, strict_json, utc_now
 from .filesystem import portable
+from .metadata import MetadataRepository
 from .packages import Entry, MAX_ENTRIES, MAX_FILE, MAX_TOTAL, Package, validate_entries
 from .repositories import Database
 
@@ -139,8 +140,17 @@ class BlueprintRepository:
                 _check_certificate(connection, summary, package)
             return summary, package
 
-    def install(self, package: Package) -> dict:
-        """Add and seal all package entries in one immediate transaction."""
+    def install(self, package: Package, *, metadata_resolution: str | None = None,
+                expected_review: str | None = None) -> dict:
+        """Install a snapshot and its metadata atomically, or return a conflict for review.
+
+        When provided, the review token must match the current comparison and package digest.
+        No transaction remains open while a caller reviews a conflict.
+        """
+        if metadata_resolution not in (None, "keep-existing", "overwrite"):
+            raise StudioError(2, "metadata-resolution", "Choose keep-existing or overwrite.")
+        if expected_review is not None and metadata_resolution is None:
+            raise StudioError(2, "metadata-resolution", "Provide a metadata resolution when pinning a review.")
         with self.database.connect(write=True) as connection:
             now = utc_now()
             key, version = package.manifest["blueprint_id"], package.manifest["version"]
@@ -148,6 +158,23 @@ class BlueprintRepository:
                                           (key, version)).fetchone()
             if existing:
                 raise StudioError(4, "version-exists", "An immutable version with this label already exists.")
+            values = package.metadata or {}
+            comparison = None
+            if values and connection.execute("SELECT 1 FROM blueprints WHERE blueprint_key=?", (key,)).fetchone():
+                fields = MetadataRepository.compare_package(connection, key, values)
+                changed = [field for field, item in fields.items() if item["status"] == "changed"]
+                if changed:
+                    comparison = {"blueprint_id": key, "version": version, "digest": package.digest,
+                                  "blueprint_name": fields["name"]["existing"] or package.manifest["display_name"],
+                                  "changed_fields": changed, "fields": fields}
+                    comparison["review"] = digest(canonical(comparison))
+                values = {field: fields[field]["incoming"] for field in changed} if metadata_resolution == "overwrite" else {}
+            if expected_review is not None and (comparison is None or comparison["review"] != expected_review):
+                raise StudioError(4, "metadata-review-changed", "The package or installed metadata changed. Review the import again.",
+                                  data={"metadata_comparison": comparison} if comparison else None)
+            if comparison is not None and metadata_resolution is None:
+                raise StudioError(4, "metadata-conflict", "Blueprint metadata differs. Choose Keep Existing or Overwrite to continue.",
+                                  data={"metadata_comparison": comparison})
             connection.execute("INSERT INTO blueprints VALUES (?,?) ON CONFLICT DO NOTHING", (key, now))
             connection.execute("""INSERT INTO blueprint_metadata(blueprint_key,name,description)
                 VALUES (?,?,?) ON CONFLICT(blueprint_key) DO NOTHING""",
@@ -164,6 +191,8 @@ class BlueprintRepository:
                                (package.digest, identifier))
             _snapshot(connection, {"version_id": identifier, "blueprint_id": key, "version": version,
                                    "digest": package.digest})
+            if values:
+                MetadataRepository.write_fields(connection, key, values, from_package=True)
         return package.summary()
 
     def inspect(self, key: str, version: str, path: str) -> dict:

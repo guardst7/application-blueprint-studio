@@ -22,3 +22,11 @@ contract_version, blueprint_id, version, display_name, category, description, ta
 
 ## Example
 See examples/example-setup.json. A human wizard produces equivalent metadata; an LLM can write it directly and run the CLI without Tk/display. Do not put passwords or provider credentials into setups.
+
+## Discovery metadata supplied by a blueprint
+
+An optional package-root `blueprint-metadata.json` populates the blueprint's discovery record. It describes the blueprint as a whole across its versions. Find the eight fields, types, clearing values, and complete example in the [package specification](blueprint-development/BLUEPRINT-SPECIFICATION.md#optional-discovery-metadata).
+
+Studio stores text and the category reference in `blueprint_metadata`. Technologies, platforms, and keywords use their existing association tables. Catalog names are trimmed and matched with SQLite's built-in `NOCASE` collation. Missing labels are created when the incoming values are applied. Existing labels and other blueprints' associations remain available if an imported version changes this blueprint's assignments.
+
+For a new blueprint, import fills defaults for omitted fields. For a new version of an existing blueprint, the **Compare Blueprint Metadata** dialog opens if a supplied value differs. **Keep Existing** saves the new version and preserves the current discovery record. **Overwrite** saves the new version and applies supplied values, preserving omitted fields and honoring explicit clears. **Cancel Import** leaves both the library and catalogs as they were. Discovery Metadata remains editable and searchable through the existing GUI and CLI.

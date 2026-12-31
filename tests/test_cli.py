@@ -10,7 +10,7 @@ import unittest
 
 from application_blueprint_studio.packages import export_package, validate_entries
 from application_blueprint_studio.processes import platform_id
-from fixture_package import config, fixture
+from fixture_package import config, fixture, metadata_fixture
 
 
 class CommandTests(unittest.TestCase):
@@ -71,6 +71,40 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.call("blueprint", "metadata", "show", "--id", "synthetic-contract")["generation_instructions"], "Keep it local")
         cleared = self.call("blueprint", "metadata", "clear", "--id", "synthetic-contract", "--field", "keywords")
         self.assertEqual(cleared["keywords"], [])
+
+    def test_import_metadata_cli_conflict_and_resolution(self):
+        self.call("database", "initialize", "--database", "blueprints", "--confirm")
+        first = metadata_fixture(self.root / "first", metadata={"name": "Original", "category": "CLI Demo",
+                                                               "keywords": ["Original tag"]})
+        self.call("blueprint", "import", "--source", str(first))
+        for version, choice in (("1.1.0", "keep-existing"), ("1.2.0", "overwrite")):
+            with self.subTest(choice=choice):
+                candidate = metadata_fixture(self.root / f"{version}.zip", version,
+                    metadata={"name": "Updated", "category": "cli demo", "keywords": ["New tag"]})
+                args = ("blueprint", "import", "--source", str(candidate))
+                comparison = self.call(*args, code=4)["metadata_comparison"]
+                self.assertEqual(comparison["version"], version)
+                self.assertEqual(comparison["changed_fields"], ["name", "keywords"])
+                self.assertEqual(comparison["fields"]["name"], {
+                    "existing": "Original", "incoming": "Updated", "status": "changed"})
+                self.assertEqual(comparison["fields"]["category"]["status"], "unchanged")
+                self.assertEqual(comparison["fields"]["description"]["status"], "omitted")
+                versions = self.call("blueprint", "list")["versions"]
+                self.assertNotIn(version, [item["version"] for item in versions])
+                self.assertEqual(self.call("blueprint", "metadata", "catalog", "--kind", "keyword",
+                                           "--operation", "list")["values"], ["Original tag"])
+                if choice == "keep-existing":
+                    result = subprocess.run([sys.executable, "-m", "application_blueprint_studio",
+                                             "--data-dir", str(self.data), *args],
+                                            capture_output=True, text=True, timeout=30)
+                    self.assertEqual(result.returncode, 4)
+                    self.assertEqual(result.stdout, "")
+                    for text in ("Keep Existing", "Overwrite", "Original", "Updated", "changed", "unchanged", "omitted"):
+                        self.assertIn(text, result.stderr)
+                self.call(*args, "--metadata-resolution", choice, "--expected-metadata-review", comparison["review"])
+                installed = self.call("blueprint", "metadata", "show", "--id", "synthetic-contract")
+                self.assertEqual(installed["name"], "Original" if choice == "keep-existing" else "Updated")
+        self.assertEqual(installed["keywords"], ["New tag"])
 
     def test_certification_and_generation_through_headless_entry_point(self):
         for database in ("application", "blueprints"):

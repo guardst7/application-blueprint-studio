@@ -78,10 +78,12 @@ class Desktop:
         style = ttk.Style(self.root)
         if preference == "dark":
             colors = dict(background="#171c24", text="#edf2f7", field="#232b36", accent="#3976aa",
-                          muted="#aab6c4", border="#394453", sidebar="#11161d")
+                          muted="#aab6c4", border="#394453", sidebar="#11161d",
+                          removed="#402b32", added="#243d34")
         else:
             colors = dict(background="#f5f7fa", text="#1c2835", field="#ffffff", accent="#1769aa",
-                          muted="#596979", border="#d5dde6", sidebar="#eaf0f6")
+                          muted="#596979", border="#d5dde6", sidebar="#eaf0f6",
+                          removed="#fbe9e9", added="#e6f4ea")
         styles = style.theme_names()
         native = next((name for name in ("vista", "xpnative", "default") if name in styles), "clam")
         # The clam theme honors the shared foreground/background and focus tokens

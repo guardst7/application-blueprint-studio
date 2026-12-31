@@ -16,7 +16,7 @@ Executable name `abs-studio`; source equivalent `python -m application_blueprint
 | blueprint show --id KEY --version VER [--files] | metadata/inventory; no content load for inventory |
 | blueprint inspect --id KEY --version VER --path REL | selected file preview/metadata, bounded |
 | blueprint validate --source PATH | validate directory/ZIP without installation/execution |
-| blueprint import --source PATH | explicit atomic installation, not activation or execution |
+| blueprint import --source PATH [--expected-digest SHA256] [--metadata-resolution CHOICE] [--expected-metadata-review REVIEW] | atomic installation with optional resolution of discovery metadata differences |
 | blueprint export --id KEY --version VER --output PATH [--format directory|zip] | detached portable export, no overwrite |
 | blueprint compare --id KEY --from VER --to VER | file inventory differences; optional selected text diff |
 | blueprint verify --id KEY --version VER --allow-execute | generate sample cases and run authorized verification on current host; record evidence |
@@ -37,6 +37,28 @@ Executable name `abs-studio`; source equivalent `python -m application_blueprint
 
 Discovery example: `abs-studio --json blueprint metadata search --query desktop --category "Desktop App" --technology Python`. The machine-readable `data.blueprints` array includes the blueprint identifier and all metadata fields, including generation instructions and prerequisites. Catalog values are available with `blueprint metadata catalog --kind keyword` (or the other three kinds); `--category`, `--technology`, `--platform`, and `--keyword` filters resolve normalized lookup labels. Individual assignments can be managed with `blueprint metadata associate`.
 
+## Review metadata during import
+
+Run the ordinary import command for a package directory or ZIP.
+
+```text
+abs-studio blueprint import --source ./package.zip
+abs-studio --json blueprint import --source ./package.zip
+```
+
+Both forms install the version immediately when there is no metadata conflict. If a supplied value differs for an installed blueprint, the command exits with code 4 and diagnostic `metadata-conflict`. The library and catalogs stay unchanged. Human output prints the comparison to stderr. JSON output places it at `data.metadata_comparison` and reports `status: "failed"`.
+
+The comparison includes `blueprint_id`, `blueprint_name`, `version`, package `digest`, `changed_fields`, a `review` token, and `fields`. Each of the eight named field entries includes its `existing` and effective `incoming` value and a `status` of `changed`, `unchanged`, or `omitted`. An omitted value shows the existing value on both sides. A supplied catalog field also includes `added` and `removed` arrays with the names affected. Text, JSON `null`, and arrays retain their types.
+
+After reviewing a conflict, run the same command with one explicit resolution. Substitute the reported `review` value for `REVIEW_TOKEN`.
+
+```text
+abs-studio blueprint import --source ./package.zip --metadata-resolution keep-existing --expected-metadata-review REVIEW_TOKEN
+abs-studio --json blueprint import --source ./package.zip --metadata-resolution overwrite --expected-metadata-review REVIEW_TOKEN
+```
+
+Choose `keep-existing` to preserve the installed metadata or `overwrite` to apply the supplied values. Omitted fields remain as they were. To cancel a conflict, end the operation without retrying. For an automated review flow, read `data.metadata_comparison.review` and pass it unchanged after the caller selects a resolution. This optional pin checks both the package and installed values under the same write transaction used for import. If the comparison changed, exit code 4 and diagnostic `metadata-review-changed` require another review. An explicit resolution supplied without a token applies to the values present when that command runs.
+
 ## Machine response
 All headless commands in JSON mode emit one object:
 ```json
@@ -49,7 +71,7 @@ status: succeeded, failed, blocked, cancelled, interrupted. diagnostics array of
 | 0 | requested operation completed (for create: published and required host checks passed) |
 | 2 | malformed input, schema/argument/path validation |
 | 3 | unsupported/incompatible/missing prerequisite or blocked verification |
-| 4 | conflict, existing destination/version, busy/locked library |
+| 4 | metadata conflict or stale comparison, existing destination/version, busy/locked library |
 | 5 | database/integrity/internal I/O failure |
 | 6 | execution/build/test failed |
 | 7 | cancelled/interrupted (no successful publication claimed) |

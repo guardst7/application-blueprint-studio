@@ -15,6 +15,7 @@ import zlib
 from .contracts import PLATFORMS, VERSION, contract, options_schema, resolve_setup, validate
 from .domain import StudioError, canonical, digest, strict_json
 from .filesystem import checked_path, no_replace, portable, unsafe_stat
+from .metadata import package_metadata
 from .rendering import checked_template
 
 MAX_ENTRIES = 20_000
@@ -22,6 +23,7 @@ MAX_FILE = 32 * 1_048_576
 MAX_TOTAL = 256 * 1_048_576
 MAX_CONTROL = 1_048_576
 MAX_RATIO = 1000
+METADATA_FILE = "blueprint-metadata.json"
 RESERVED = {".abs-provenance.json", ".abs-setup.json", ".abs-stage.json", ".abs-publication.json"}
 BINARY_ASSETS = {".bin", ".bmp", ".gif", ".ico", ".icns", ".jpg", ".jpeg", ".png", ".webp", ".ttf", ".otf", ".pdf", ".wav"}
 SHELLS = {"cmd", "command", "powershell", "pwsh", "bash", "sh", "zsh", "fish", "dash", "wsl"}
@@ -53,6 +55,7 @@ class Package:
     schema: dict
     entries: tuple[Entry, ...]
     digest: str
+    metadata: dict | None = None
 
     def summary(self) -> dict:
         """Return safe preflight details used before import."""
@@ -61,7 +64,7 @@ class Package:
 
 
 def _bound(path: str) -> int:
-    return MAX_CONTROL if path in {"blueprint.json", "schema.json"} else MAX_FILE
+    return MAX_CONTROL if path in {"blueprint.json", "schema.json", METADATA_FILE} else MAX_FILE
 
 
 def _fingerprint(info: os.stat_result) -> tuple:
@@ -293,10 +296,16 @@ def validate_entries(entries: list[Entry] | tuple[Entry, ...]) -> Package:
         raise StudioError(3, "manifest-version", "This blueprint uses an unsupported contract version.")
     validate(contract("blueprint-manifest"), manifest, section="manifest")
     schema = options_schema(strict_json(tree["schema.json"].content, source="schema.json"))
+    metadata = None
+    if METADATA_FILE in tree:
+        content = tree[METADATA_FILE].content
+        if content is None:
+            raise StudioError(2, "metadata-file", f"{METADATA_FILE} must be a file at the package root.")
+        metadata = package_metadata(strict_json(content, source=METADATA_FILE))
     entries = tuple(tree.values())
     package_digest = digest(canonical([entry.inventory() for entry in entries]))
     _check_manifest(manifest, schema, tree, package_digest)
-    return Package(manifest, schema, entries, package_digest)
+    return Package(manifest, schema, entries, package_digest, metadata)
 
 
 def load_package(source: Path) -> Package:

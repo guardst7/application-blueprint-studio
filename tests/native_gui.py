@@ -15,9 +15,10 @@ from unittest.mock import patch
 from application_blueprint_studio.application import Studio
 from application_blueprint_studio.domain import canonical
 from application_blueprint_studio.gui import Desktop, NAVIGATION
+from application_blueprint_studio.metadata import METADATA_FIELDS
 from application_blueprint_studio.packages import validate_entries
 from application_blueprint_studio.processes import platform_id
-from fixture_package import config, fixture
+from fixture_package import config, fixture, metadata_fixture
 
 
 def wait(app: Desktop) -> None:
@@ -54,6 +55,91 @@ def descendants(widget, kind):
             found.append(child)
         found.extend(descendants(child, kind))
     return found
+
+
+def verify_metadata_import(app: Desktop, parent: Path) -> None:
+    """Drive the actual import buttons and inspect the comparison in each theme."""
+    root, studio, view = app.root, app.studio, app.library_view
+    key = "native-metadata"
+    initial = {"name": "Native metadata import", "category": "Desktop App", "keywords": ["Original"]}
+    changed = {"description": "Imported native fixture\n" + ("A long description wraps at the column edge. " * 16),
+               "category": "desktop app", "keywords": ["Replacement"], "prerequisites": "",
+               "generation_instructions": "Step by step instructions\n" * 60}
+
+    def select_package(version, metadata, *, zip_file=False):
+        source = metadata_fixture(parent / (version + (".zip" if zip_file else "")), version,
+                                  metadata=metadata, manifest_update={"blueprint_id": key})
+        picker = "askopenfilename" if zip_file else "askdirectory"
+        with patch(f"application_blueprint_studio.gui_library.filedialog.{picker}", return_value=str(source)):
+            # Bypass only the external file picker, preserving the import handlers and modal.
+            child_button(app.body, "Import Blueprint…" if zip_file else "Import folder…").invoke()
+            wait(app)
+
+    def dialogs():
+        return [window for window in root.winfo_children() if isinstance(window, tk.Toplevel)
+                and window.title() == "Compare Blueprint Metadata"]
+
+    select_package("1.0.0", initial)
+    select_package("1.1.0", {"keywords": [" original ", "ORIGINAL"], "category": "DESKTOP APP"}, zip_file=True)
+    select_package("1.2.0", None)
+    assert not dialogs()
+    old = studio.metadata.get(key)
+    old_versions = studio.library.versions()
+    old_keywords = studio.metadata.catalog("keyword")
+    for theme, size, button, version in (("light", "860x585", "Cancel Import", "1.3.0"),
+                                          ("system", "1130x740", "Keep Existing", "1.4.0"),
+                                          ("dark", "860x585", "Overwrite", "1.5.0")):
+        root.geometry(size)
+        app.apply_theme(theme)
+        root.update()
+        select_package(version, changed, zip_file=True)
+        (dialog,) = dialogs()
+        assert dialog.winfo_viewable() and dialog.grab_current() == dialog
+        labels = {widget.cget("text"): widget for widget in descendants(dialog, ttk.Label)}
+        assert all(any(text.split("\n")[0] == field for text in labels) for field in METADATA_FIELDS.values())
+        assert {"Field", "Existing", "Incoming", "Name\nOmitted · unchanged", "Category"} <= labels.keys()
+        assert f"Incoming version {version}  ·  3 changed fields" in labels
+        assert str(labels["Removed: Original"].cget("background")) == app.palette["removed"]
+        assert str(labels["Added: Replacement"].cget("background")) == app.palette["added"]
+        assert str(labels["Desktop App"].cget("background")) == app.palette["field"]
+        assert int(labels[changed["description"]].cget("wraplength")) > 160
+        (long_value,) = descendants(dialog, tk.Text)
+        assert long_value.get("1.0", "end-1c") == changed["generation_instructions"]
+        initial_scroll = long_value.yview()[0]
+        long_value.yview_moveto(1)
+        root.update()
+        assert long_value.yview()[0] > initial_scroll and long_value.yview()[1] > 0.99, long_value.yview()
+        canvas = descendants(dialog, tk.Canvas)[0]
+        canvas.yview_moveto(1)
+        root.update()
+        assert canvas.yview()[1] == 1
+        for action in ("Cancel Import", "Keep Existing", "Overwrite"):
+            control = child_button(dialog, action)
+            assert control.winfo_viewable()
+            assert control.winfo_rootx() + control.winfo_width() <= dialog.winfo_rootx() + dialog.winfo_width()
+            assert control.winfo_rooty() + control.winfo_height() <= dialog.winfo_rooty() + dialog.winfo_height()
+        child_button(dialog, button).invoke()
+        wait(app)
+        assert not dialogs()
+        if button == "Cancel Import":
+            assert studio.library.versions() == old_versions
+        else:
+            assert studio.library.describe(key, version)["version"] == version
+        if button != "Overwrite":
+            assert studio.metadata.get(key) == old
+            assert studio.metadata.catalog("keyword") == old_keywords
+
+    view._show_metadata(key)
+    wait(app)
+    assert view.readonly_fields["name"].get("1.0", "end-1c") == initial["name"]
+    assert view.readonly_fields["description"].get("1.0", "end-1c") == changed["description"]
+    assert view.readonly_fields["keywords"].get("1.0", "end-1c") == "Replacement"
+    child_button(view.metadata_readonly, "Edit").invoke()
+    view.meta_vars["name"].set("Edited after native import")
+    child_button(view.metadata_editor, "Save").invoke()
+    wait(app)
+    hits = studio.metadata.search("Edited after native import", keyword="Replacement")
+    assert [item["blueprint_id"] for item in hits] == [key]
 
 
 def main() -> None:
@@ -249,6 +335,7 @@ def main() -> None:
             assert studio.library.describe("python-tkinter", "1.0.1")["digest"] == bundled["digest"]
             assert "Imported Python Tkinter Desktop 1.0.1" in app.library_view.notice.cget("text")
             assert "New Project" in app.library_view.notice.cget("text")
+            verify_metadata_import(app, parent)
             root.geometry("900x640")
             root.update()
             assert root.winfo_width() >= 850
@@ -256,6 +343,7 @@ def main() -> None:
                              "verified": ["recovery", "lazy file preview", "generic option form", "setup and profile",
                                           "metadata read-only, edit, save, cancel, navigation discard and search",
                                           "GUI and CLI plan parity", "native generation", "history", "resize",
+                                          "metadata import dialog in all themes, cancel, keep, overwrite, edit and search",
                                           "bundled blueprint import from source-folder selection"]}).decode())
         finally:
             root.destroy()

@@ -1,7 +1,7 @@
 """Create the synthetic schema-driven blueprint used only for contract tests."""
 
 from application_blueprint_studio.domain import canonical
-from application_blueprint_studio.packages import Entry
+from application_blueprint_studio.packages import Entry, METADATA_FILE, export_package, validate_entries
 
 
 def config(parent="__ABS_TEST_ROOT__", *, summary="A test project", slug="example", options=None, targets=None):
@@ -30,9 +30,19 @@ def fixture(version="1.0.0", *, manifest_update=None, schema_update=None, target
     manifest.update(manifest_update or {})
     schema.update(schema_update or {})
     return [Entry("blueprint.json", canonical(manifest)), Entry("schema.json", canonical(schema)),
-            Entry("docs/guide.md", b"synthetic fixture\n"), Entry("examples/default.json", canonical(config(targets=targets))),
+            Entry("docs/guide.md", b"synthetic fixture\n"),
+            Entry("examples/default.json", canonical(dict(config(targets=targets), blueprint_id=manifest["blueprint_id"]))),
             Entry("README.md", b"Fixture\r\n"), Entry("CHANGELOG.md", b"Fixture\n"), Entry("LICENSE", b"Fixture\n"),
             Entry("templates/.gitignore", b"__pycache__/\r\n"), Entry("templates/icon.bin", b"\x00\xff\r\n", 0o640),
             Entry("templates/empty", None), Entry("templates/variant.txt", b"variant\n"),
             Entry("templates/check.py", b"from fixture_app import sample\nassert isinstance(sample.VALUE, str)\n"),
             Entry("templates/__PROJECT_ID__/sample.py", b"VALUE = {{ project.description | py_literal }}\n")]
+
+
+def metadata_fixture(path, version="1.0.0", *, metadata=None, **options):
+    """Write a disposable directory or ZIP with optional discovery metadata."""
+    entries = fixture(version, **options)
+    if metadata is not None:
+        entries.append(Entry(METADATA_FILE, canonical(metadata)))
+    export_package(validate_entries(entries), path, "zip" if path.suffix == ".zip" else "directory")
+    return path

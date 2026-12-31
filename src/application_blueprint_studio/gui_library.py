@@ -9,6 +9,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from .contracts import POLICY
 from .domain import StudioError
 from .filesystem import SOURCE_ROOT
+from .metadata import METADATA_FIELDS
 from .verification import validate_passing
 
 
@@ -440,11 +441,131 @@ class LibraryView:
             self.refresh(imported=f"{manifest['display_name']} {result['version']}")
 
         def failed(error):
+            if isinstance(error, StudioError) and error.reason == "metadata-conflict":
+                comparison = error.data["metadata_comparison"]
+
+                def resolve(choice):
+                    if choice is None:
+                        self.app.status.set("Blueprint import canceled")
+                    else:
+                        self.app.work("Importing reviewed blueprint", lambda: self.studio.install(
+                            path, metadata_resolution=choice, expected_review=comparison["review"]), imported, failed)
+
+                self.compare_import_metadata(comparison, resolve)
+                return
             message = str(error) if isinstance(error, StudioError) else "Check that the selected package is readable and try again."
             self.app.status.set("Blueprint import failed")
             messagebox.showerror("Unable to import blueprint", message, parent=self.app.root)
 
         self.app.work("Validating and importing blueprint", lambda: self.studio.install(path), imported, failed)
+
+    def compare_import_metadata(self, comparison: dict, resolve) -> None:
+        """Show a resizable modal comparison and deliver the decision on the Tk thread."""
+        root = self.app.root
+        colors = self.app.palette
+        window = tk.Toplevel(root)
+        window.title("Compare Blueprint Metadata")
+        window.transient(root)
+        window.geometry(f"{min(1010, root.winfo_width())}x{min(680, root.winfo_height())}")
+        window.minsize(640, 420)
+        frame = ttk.Frame(window, padding=16)
+        frame.pack(fill="both", expand=True)
+
+        name = " ".join(comparison["blueprint_name"].split())
+        heading = ttk.Label(frame, text=name if len(name) <= 150 else name[:149] + "…",
+                            style="Heading.TLabel", justify="left")
+        heading.pack(anchor="w")
+        count = len(comparison["changed_fields"])
+        noun = "field" if count == 1 else "fields"
+        ttk.Label(frame, text=f"Incoming version {comparison['version']}  ·  {count} changed {noun}",
+                  style="Muted.TLabel").pack(anchor="w", pady=(3, 12))
+
+        actions = ttk.Frame(frame)
+        actions.pack(side="bottom", anchor="e", pady=(12, 0))
+
+        def finish(choice=None):
+            window.destroy()
+            resolve(choice)
+
+        for label, choice in (("Cancel Import", None), ("Keep Existing", "keep-existing"), ("Overwrite", "overwrite")):
+            button = ttk.Button(actions, text=label, command=lambda item=choice: finish(item))
+            button.pack(side="left", padx=(8, 0))
+            if choice is None:
+                cancel = button
+
+        body = ttk.Frame(frame)
+        body.pack(fill="both", expand=True)
+        canvas = tk.Canvas(body, highlightthickness=0, background=colors["background"], yscrollincrement=24)
+        scroll = ttk.Scrollbar(body, orient="vertical", command=canvas.yview)
+        scroll.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        canvas.configure(yscrollcommand=scroll.set)
+        table = ttk.Frame(canvas)
+        table_id = canvas.create_window(0, 0, window=table, anchor="nw")
+        field_width = 156
+        table.columnconfigure(0, minsize=field_width)
+        for column in (1, 2):
+            table.columnconfigure(column, weight=1, uniform="values")
+        for column, title in enumerate(("Field", "Existing", "Incoming")):
+            ttk.Label(table, text=title, style="Heading.TLabel", background=colors["sidebar"],
+                      padding=(10, 8)).grid(row=0, column=column, sticky="nsew", padx=(0, 1), pady=(0, 1))
+
+        def scroll_value(event):
+            direction = -1 if event.num == 4 or event.delta > 0 else 1
+            event.widget.yview_scroll(direction, "units")
+            return "break"
+
+        cells = []
+        for index, (field, label) in enumerate(METADATA_FIELDS.items(), start=1):
+            item = comparison["fields"][field]
+            changed = item["status"] == "changed"
+            status = {"changed": "\nChanged", "omitted": "\nOmitted · unchanged"}.get(item["status"], "")
+            ttk.Label(table, text=label + status, background=colors["sidebar"], anchor="nw",
+                      padding=(10, 8), wraplength=field_width - 20).grid(
+                          row=index, column=0, sticky="nsew", padx=(0, 1), pady=(0, 1))
+            for column, side, tint, marker in ((1, "existing", "removed", "Removed"),
+                                              (2, "incoming", "added", "Added")):
+                value = item[side]
+                marked = set(item.get(tint, ()))
+                if isinstance(value, list) or marked:
+                    names = value if isinstance(value, list) else [value]
+                    value = "\n".join(f"{marker}: {name}" if name in marked else name for name in names)
+                background = colors[tint if changed else "field"]
+                if value and (len(value) > 2048 or value.count("\n") > 20):
+                    # Bound the row height while keeping the entire value readable and selectable.
+                    cell = ttk.Frame(table)
+                    area = tk.Text(cell, width=1, height=8, wrap="word", padx=10, pady=8, relief="flat",
+                                   background=background, foreground=colors["text"])
+                    self.app.set_text(area, value)
+                    bar = ttk.Scrollbar(cell, orient="vertical", command=area.yview)
+                    area.configure(yscrollcommand=bar.set)
+                    bar.pack(side="right", fill="y")
+                    area.pack(side="left", fill="both", expand=True)
+                    for gesture in ("<MouseWheel>", "<Button-4>", "<Button-5>"):
+                        area.bind(gesture, scroll_value)
+                else:
+                    cell = ttk.Label(table, text=value or "(empty)", background=background,
+                                     anchor="nw", justify="left", padding=(10, 8), wraplength=210)
+                    cells.append(cell)
+                cell.grid(row=index, column=column, sticky="nsew", padx=(0, 1), pady=(0, 1))
+
+        def resize(event):
+            canvas.itemconfigure(table_id, width=event.width)
+            for cell in cells:
+                cell.configure(wraplength=max(1, (event.width - field_width) // 2 - 22))
+
+        canvas.bind("<Configure>", resize)
+        table.bind("<Configure>", lambda _event: canvas.configure(scrollregion=canvas.bbox("all")))
+        window.bind("<MouseWheel>", lambda event: canvas.yview_scroll(-1 if event.delta > 0 else 1, "units"))
+        window.bind("<Button-4>", lambda _event: canvas.yview_scroll(-1, "units"))
+        window.bind("<Button-5>", lambda _event: canvas.yview_scroll(1, "units"))
+        window.bind("<Prior>", lambda _event: canvas.yview_scroll(-1, "pages"))
+        window.bind("<Next>", lambda _event: canvas.yview_scroll(1, "pages"))
+        window.bind("<Escape>", lambda _event: finish())
+        window.protocol("WM_DELETE_WINDOW", finish)
+        frame.bind("<Configure>", lambda event: heading.configure(wraplength=event.width - 32))
+        window.grab_set()
+        cancel.focus_set()
 
     def export(self) -> None:
         """Export a ZIP or detached directory to a new destination."""

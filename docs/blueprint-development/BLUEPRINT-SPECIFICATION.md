@@ -4,6 +4,7 @@ Normative extension contract. Core package validation uses docs/schemas/blueprin
 ## Directory format
 ```text
 blueprint.json                   # manifest, required; exact bytes stored
+blueprint-metadata.json          # optional discovery metadata
 schema.json                      # blueprint-specific options schema, required
 templates/                       # entire generated project tree; required
   README.md
@@ -20,8 +21,42 @@ CHANGELOG.md                     # optional changes and incompatibilities
 ```
 Additional verification assets/docs may exist outside templates; they are stored/exported but never copied into generated projects unless present in templates. No dependency cache, Git internals, runtime data or secrets. Directory import and ZIP import use package root directly (no extra wrapper directory); archive entries must use safe POSIX relative paths; no symlinks or unsupported entry types.
 
+## Optional discovery metadata
+
+Add a UTF-8 JSON object named `blueprint-metadata.json` at the root of a package directory or ZIP. The file has a 1 MiB limit. Studio rejects malformed JSON, duplicate keys, unknown fields, and invalid types.
+
+| Field | Accepted value | Explicit clear |
+|---|---|---|
+| `name` | String | `""` |
+| `description` | String, with optional newlines | `""` |
+| `category` | Catalog name or `null` | `null` |
+| `technologies` | Array of catalog names | `[]` |
+| `platforms` | Array of catalog names | `[]` |
+| `keywords` | Array of catalog names | `[]` |
+| `generation_instructions` | String, with optional newlines | `""` |
+| `prerequisites` | String, with optional newlines | `""` |
+
+Each field is optional. Omit a field to retain its current value or use its normal default on first import. Those defaults are the manifest display name and description, empty instructions and prerequisites, and no catalog assignments. Encode line breaks as `\n` in JSON strings. Catalog values are human-readable names. Studio trims surrounding whitespace, rejects blank names and NUL characters, and uses SQLite's catalog collation (ASCII case-insensitive) to reuse existing entries. On import it creates missing entries and stores their IDs in the existing category reference and association tables. Array order and repeated equivalent names do not affect assignments.
+
+```json
+{
+  "name": "Example Application Blueprint",
+  "description": "A reusable application foundation.\nIncludes an offline workspace.",
+  "category": "Web/PWA App",
+  "technologies": ["HTML", "CSS", "JavaScript"],
+  "platforms": ["Windows", "Linux", "Web Browser"],
+  "keywords": ["PWA", "offline", "responsive"],
+  "generation_instructions": "Generate the application starter.\nExtend it according to the project requirements.",
+  "prerequisites": "A compatible modern web browser."
+}
+```
+
+Studio treats the file as descriptive data. It is included byte-for-byte in the immutable package inventory, digest, and export. Its root placement keeps it out of the generated project. Later edits to the installed discovery record do not rewrite any package snapshot. The manifest and options schema keep their existing contracts.
+
+A new blueprint imports its supplied metadata automatically. When importing a new version of an installed blueprint, Studio compares only supplied fields. A package without metadata or with equivalent values imports normally. A difference requires **Keep Existing** or **Overwrite**. Overwrite applies the incoming values to supplied fields, including explicit clears. **Cancel Import** discards the entire operation. Studio commits changes to the version, metadata, and catalogs in one transaction. Duplicate version labels are rejected.
+
 ## Manifest contract
-See machine-readable schema and illustrative manifest in docs/examples/. Required for local use: identity, version, display name, description/category, target platforms, contract version, explicit mandatory features, declared tools/prerequisites, file rules, and generation checks for each declared target. Certification checks and sample setups are optional release-governance inputs. `schema.json` and a nonempty `templates/` tree are required; documentation, examples, README, LICENSE, and CHANGELOG are optional. Application does not maintain a duplicate editable metadata copy. Its index is derived from the manifest, checked on import and read. Compatibility v1 means generator supports contract 1, target platforms are supported, and generation prerequisites are available on the current host.
+See machine-readable schema and illustrative manifest in docs/examples/. Required for local use: identity, version, display name, description/category, target platforms, contract version, explicit mandatory features, declared tools/prerequisites, file rules, and generation checks for each declared target. Certification checks and sample setups are optional release-governance inputs. `schema.json` and a nonempty `templates/` tree are required; documentation, examples, README, LICENSE, and CHANGELOG are optional. The version index is derived from the manifest and checked on import and read. Compatibility v1 means generator supports contract 1, target platforms are supported, and generation prerequisites are available on the current host.
 
 ### Options schema
 schema.json is a Draft 2020-12 JSON Schema describing only setup.options. It must be an object with properties and additionalProperties:false, clear descriptions, types, defaults where safe, and required fields. GUI supported subset: object groups, boolean, string/text or enum, integer/number, arrays of enumerated values. Constraints such as min/max and pattern enforced by validator; dependencies via declarative JSON Schema, no evaluation of arbitrary code. Reject remote $ref; local references allowed only if bounded and resolved inside schema. Reject unsupported schema/UI keywords that cannot be implemented safely (keep first blueprint simple); GUI/CLI share authoritative validation. Explicitly resolve missing defaults recursively (JSON Schema default itself is annotation); never replace user-supplied false/0/empty or synthesize required values without a documented default. Present validation failures with field paths.

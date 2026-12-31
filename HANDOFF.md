@@ -1,5 +1,13 @@
 # Handoff
 
+## Blueprint package metadata import
+
+Directory and ZIP imports accept optional package-root `blueprint-metadata.json`. New blueprints receive the supplied fields automatically. Existing blueprints get a comparison when supplied values differ. **Cancel Import** discards the operation, **Keep Existing** installs the package, and **Overwrite** installs the package and applies supplied fields. The shared import transaction keeps the package and its discovery metadata consistent. SQLite remains at schema v3 with the existing normalized relationships.
+
+For headless use, run `blueprint import --source PATH`. Conflict exit code 4 returns the comparison in `data.metadata_comparison` in JSON mode. Rerun with `--metadata-resolution keep-existing` or `--metadata-resolution overwrite` and pass its `review` value to `--expected-metadata-review` to apply the decision to the reviewed snapshot. The core checks the same token for the desktop dialog. See the [CLI specification](docs/CLI-SPECIFICATION.md#review-metadata-during-import) and [package example](docs/blueprint-development/BLUEPRINT-SPECIFICATION.md#optional-discovery-metadata).
+
+Implemented on `main` from `9a243a3`. Windows verification passed 39 automated tests, the native Tk suite, and both database seed checks using the checkout virtual environment and disposable data. Python Tkinter 1.2.0 and Python Web 1.0.0 package generation passed. See [TASK.md](TASK.md#blueprint-package-metadata-import) for commands and [the Windows screenshot](artifacts/evidence/metadata-import-comparison-windows.png). Native Linux was outside the feature verification scope.
+
 ## Blueprint metadata feature (2026-12-26)
 
 - Implementation adds `blueprints.db` schema v2 for editable descriptive fields, category, stack technologies, keywords, and supported platforms. Migration uses the existing numbered migration runner and makes a pre-upgrade SQLite backup. Metadata is separate from immutable imported package content.

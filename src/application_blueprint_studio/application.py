@@ -123,12 +123,13 @@ class Studio:
         """Preview a package's exact identity and checked contents without writing or executing."""
         return load_package(source).summary()
 
-    def install(self, source: Path, expected_digest: str | None = None) -> dict:
-        """Install an immutable package. Optionally require the previously reviewed digest."""
+    def install(self, source: Path, expected_digest: str | None = None, *, metadata_resolution: str | None = None,
+                expected_review: str | None = None) -> dict:
+        """Load and install a package with optional pins for its contents and metadata comparison."""
         package = load_package(source)
         if expected_digest is not None and package.digest != expected_digest:
             raise StudioError(4, "package-changed", "Package changed after preflight. Review it again before import.")
-        return self.library.install(package)
+        return self.library.install(package, metadata_resolution=metadata_resolution, expected_review=expected_review)
 
     def export(self, key: str, version: str, destination: Path, format: str) -> dict:
         """Create a detached export only after checking the installed snapshot."""

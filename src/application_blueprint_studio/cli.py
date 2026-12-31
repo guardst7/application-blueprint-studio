@@ -100,6 +100,10 @@ def parser() -> Parser:
     importing = command("blueprint", "import")
     importing.add_argument("--source", required=True, type=Path)
     importing.add_argument("--expected-digest")
+    importing.add_argument("--metadata-resolution", choices=("keep-existing", "overwrite"),
+                           help="Resolve a conflict with discovery metadata supplied by the package")
+    importing.add_argument("--expected-metadata-review", metavar="REVIEW",
+                           help="Require the review token from the reported metadata comparison")
     exporting = command("blueprint", "export", key=True, version=True)
     exporting.add_argument("--output", required=True, type=Path)
     exporting.add_argument("--format", choices=("directory", "zip"), default="directory")
@@ -193,7 +197,8 @@ def _dispatch(studio: Studio, args: argparse.Namespace, cancel: Event) -> dict:
         if action == "validate":
             return studio.validate_package(args.source)
         if action == "import":
-            return studio.install(args.source, args.expected_digest)
+            return studio.install(args.source, args.expected_digest, metadata_resolution=args.metadata_resolution,
+                                  expected_review=args.expected_metadata_review)
         if action == "export":
             return studio.export(key, version, args.output, args.format)
         if action == "compare":

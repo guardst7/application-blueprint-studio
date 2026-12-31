@@ -1,5 +1,13 @@
 # Implementation plan and tracker
 
+## Blueprint package metadata import
+
+- Implemented on `main` from `9a243a3`. Package validation, the library import transaction, the metadata repository, the CLI, and the desktop import flow now handle optional `blueprint-metadata.json`. Updated the package specification, developer guide, discovery metadata guide, and CLI specification. The migration schema and versioned blueprint packages retain their existing contents.
+- Baseline on Windows with Python 3.13.3, SQLite 3.49.1 and Tcl/Tk 8.6.15. With `PYTHONPATH=src;tests`, `.venv\Scripts\python.exe -m unittest discover -s tests -v` passed 31 tests before the change and 39 after it, exit 0. The new cases exercise both package sources, omission and explicit clears, strict validation, catalog normalization and reuse, immutable export, comparison and stale review rejection, and rollback with a real SQLite failure after package insertion and catalog updates.
+- With the same environment, `.venv\Scripts\python.exe tests/native_gui.py` exited 0. Native Tk verified the comparison in light, system, and dark themes, all fields, wrapped and scrollable values, Cancel Import, Keep Existing, Overwrite, and the existing edit and discovery flow. Captured [the comparison dialog](artifacts/evidence/metadata-import-comparison-windows.png) on Windows with a disposable fixture.
+- `.venv\Scripts\python.exe db/verify_databases.py` exited 0 for both seed copies. Disposable installed libraries passed schema equality, `PRAGMA integrity_check`, and `PRAGMA foreign_key_check`. The full suite imported the existing Tkinter 1.2.0 and Python Web 1.0.0 ZIPs and passed their generated project checks. It also verified a package with bundled metadata generates without copying that file into the project.
+- No tests were skipped in the recorded Windows runs. Native Linux was outside this task's verification scope. The owner library and generated projects were not used as test fixtures.
+
 ## Python Web Application blueprint 1.0.0
 
 - Added the Flask 3.1.3, Waitress 3.0.2, Jinja2 3.1.6 and SQLite blueprint in `blueprints/python-web/`. It includes source templates, two setup examples, Windows/Linux launchers, documentation and generated application tests.

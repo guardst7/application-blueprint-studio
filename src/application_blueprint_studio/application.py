@@ -152,7 +152,7 @@ class Studio:
     def save_profile(self, name: str, setup: dict) -> dict:
         """Validate and save pinned non-secret metadata independently of project existence."""
         setup_contract(setup)
-        version = self.library.describe(setup["blueprint_id"], setup.get("blueprint_version"))
+        version = self.library.describe(setup["blueprint_id"], setup.get("blueprint_version"), latest=True)
         resolved = resolve_setup(setup, version["manifest"], version["schema"], version["digest"])
         self.application.save_profile(name, resolved)
         return {"name": name.strip(), "setup": resolved}

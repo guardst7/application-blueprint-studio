@@ -1,5 +1,11 @@
 # Handoff
 
+## Blueprint version visibility and metadata correction
+
+The Blueprint Library lists each installed blueprint once. Use **Version** to inspect or export an older snapshot. In **New Project**, choosing a blueprint refreshes its versions and defaults to the highest numeric version. CLI setups can omit `blueprint_version` for the same default or pin a specific version and digest. The CLI inventory still lists every installed version. See the [desktop workflow](docs/GUI-DESIGN.md) and [CLI contract](docs/CLI-SPECIFICATION.md).
+
+The checkout's live PWA metadata and its authoring `blueprint-metadata.json` now recommend the latest installed version unless one is specified. The checkout still has both original PWA snapshots installed, with their original metadata bytes. The version selection work requires no migration. Windows regression, native Tk, database integrity, original archive round-trip, and normal-account file checks are recorded in [TASK.md](TASK.md#blueprint-version-visibility-and-metadata-correction). The earlier metadata importer and PWA checkpoint are both on GitHub `main` through `51b39b3`.
+
 ## PWA – Interactive Workspace 1.0.1
 
 Version 1.0.1 is installed in the checkout's `db/blueprints.db` alongside the original 1.0.0. Workspace Field Notes has the correction in place and its ABS provenance still identifies 1.0.0. Windows Brave verified installation, the update from the original build, standalone offline launch, and direct offline links to Data and Settings with saved values. See the [release record](TASK.md#pwa--interactive-workspace-101), [Brave evidence](artifacts/evidence/pwa-workspace-brave-windows.json), and [package build instructions](blueprints/pwa-interactive-workspace/README.md).

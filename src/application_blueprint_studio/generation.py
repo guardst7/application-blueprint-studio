@@ -314,9 +314,9 @@ class Generator:
         self.library = library
 
     def plan(self, setup: dict) -> Plan:
-        """Resolve an active or explicit certified version and plan without mutation."""
+        """Resolve the latest installed or explicitly requested version and plan without mutation."""
         setup_contract(setup)
-        _, package = self.library.snapshot(setup["blueprint_id"], setup.get("blueprint_version"))
+        _, package = self.library.snapshot(setup["blueprint_id"], setup.get("blueprint_version"), latest=True)
         configured = self.application.settings().get("tool_paths", {})
         return build_plan(setup, package, self.application.database.directory, configured)
 
@@ -342,7 +342,7 @@ class Generator:
 
     def create(self, setup: dict, *, allow_execute: bool, cancel: Event | None = None,
                notify: Progress = lambda _: None, reviewed: dict | None = None) -> dict:
-        """Stage and verify a certified snapshot and publish only to a new path."""
+        """Stage and verify the selected snapshot and publish only to a new path."""
         if not allow_execute:
             raise StudioError(8, "execution-authorization", "Review the plan and explicitly authorize its required commands.")
         plan = self.plan(setup)

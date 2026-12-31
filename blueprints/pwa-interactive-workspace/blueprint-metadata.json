@@ -5,6 +5,6 @@
   "technologies": ["HTML", "CSS", "JavaScript", "Service Workers", "Web App Manifest", "localStorage", "Node.js"],
   "platforms": ["Windows", "Linux", "Web Browser"],
   "keywords": ["PWA", "workspace", "offline", "responsive", "touch", "local storage", "themes", "hosting independence", "static hosting", "CRUD"],
-  "generation_instructions": "Select version 1.0.0 and supply standard project metadata. Choose a stable slug for the application identity. No blueprint-specific options are needed. Review and authorize the Node.js generation check, then follow the generated README to build and run the app on localhost.",
+  "generation_instructions": "Select the latest available blueprint version unless a specific version is requested. Supply standard project metadata. Choose a stable slug for the application identity. No blueprint-specific options are needed. Review and authorize the Node.js generation check, then follow the generated README to build and run the app on localhost.",
   "prerequisites": "Development and ABS generation require Node.js 22+ on PATH on the Windows or Linux host. No npm install is required. Runtime requires a modern browser with JavaScript modules, dialogs and localStorage. Service workers and installation require browser support and HTTPS or localhost. Consult the verification report for tested browsers and hosts."
 }

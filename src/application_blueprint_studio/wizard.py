@@ -158,30 +158,39 @@ class Wizard:
         self.show()
 
     def blueprint(self, frame: ttk.Frame) -> None:
-        """Discover currently certified versions directly from the installed library."""
+        """Choose a blueprint and one of its installed versions."""
+        ttk.Label(frame, text="Blueprint").pack(anchor="w")
         chooser = ttk.Combobox(frame, state="readonly", width=60)
         chooser.pack(anchor="w", fill="x")
+        ttk.Label(frame, text="Version").pack(anchor="w", pady=(8, 0))
+        versions = ttk.Combobox(frame, state="disabled", width=18)
+        versions.pack(anchor="w")
         explanation = ttk.Label(frame, text="Loading available versions…", wraplength=650)
         explanation.pack(anchor="w", pady=8)
         advance = ttk.Button(frame, text="Next", state="disabled")
         advance.pack(anchor="e")
 
-        def show_choices(rows):
+        def show_choices(grouped):
             if not chooser.winfo_exists():
                 return
-            available = sorted(rows, key=lambda row: (row["blueprint_id"], tuple(map(int, row["version"].split(".")))))
-            chooser.configure(values=[f"{row['blueprint_id']} — {row['version']}" for row in available])
-            if not available:
+            chooser.configure(values=list(grouped))
+            if not grouped:
                 explanation.configure(text="Import a blueprint to get started.")
                 ttk.Button(frame, text="Import Blueprint", command=lambda: self.app.show("Blueprint Library")).pack(anchor="w")
                 return
-            existing = next((index for index, row in enumerate(available) if self.selected and
-                             row["blueprint_id"] == self.selected["blueprint_id"] and row["version"] == self.selected["version"]), 0)
-            chooser.current(existing)
-            explanation.configure(text="Imported versions are ready to use. Choose a version to configure your project.")
-            advance.configure(state="normal", command=lambda: self.choose(available[chooser.current()]))
+            def show_versions(preferred=None):
+                labels = [row["version"] for row in grouped[chooser.get()]]
+                versions.configure(state="readonly", values=labels)
+                versions.current(labels.index(preferred) if preferred in labels else 0)
 
-        self.app.work("Reading installed blueprints", self.studio.library.versions, show_choices,
+            previous_key = self.selected["blueprint_id"] if self.selected else None
+            chooser.set(previous_key if previous_key in grouped else next(iter(grouped)))
+            show_versions(self.selected["version"] if chooser.get() == previous_key else None)
+            chooser.bind("<<ComboboxSelected>>", lambda _: show_versions())
+            explanation.configure(text="")
+            advance.configure(state="normal", command=lambda: self.choose(grouped[chooser.get()][versions.current()]))
+
+        self.app.work("Reading installed blueprints", self.studio.library.versions_by_blueprint, show_choices,
                       lambda error: explanation.configure(text=str(error)) if explanation.winfo_exists() else None)
 
     def choose(self, row: dict) -> None:
@@ -358,7 +367,8 @@ class Wizard:
             self.step = 1
             self.show()
 
-        self.app.work("Opening saved setup", lambda: self.studio.library.describe(setup["blueprint_id"], setup.get("blueprint_version")), ready)
+        self.app.work("Opening saved setup", lambda: self.studio.library.describe(
+            setup["blueprint_id"], setup.get("blueprint_version"), latest=True), ready)
 
     def generate(self) -> None:
         """Ask for execution approval, then start the shared generator worker."""

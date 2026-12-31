@@ -45,6 +45,8 @@ Export chosen installed version to new location; inspect/compare; edit and bump 
 
 Place `blueprint-metadata.json` next to `blueprint.json` and start from the complete [package metadata example](BLUEPRINT-SPECIFICATION.md#optional-discovery-metadata). Describe capabilities and prerequisites you have verified. Use human-readable labels for category, technologies, platforms, and keywords. Omit any field that the importer should leave alone. Use the explicit clearing values only when clearing an existing value is intended.
 
+Write generation instructions that apply across installed versions of the blueprint. When describing version selection, say to use the latest installed version unless a specific version is requested. Keep technology requirements such as minimum Python or Node.js versions in prerequisites.
+
 Run `abs-studio blueprint validate --source ./package` before import to check the package and optional metadata. In a disposable library, verify the imported values with `abs-studio --json blueprint metadata show --id YOUR-BLUEPRINT-ID` and include a discovery search in the smoke check. For a new version, review any comparison before deciding whether to keep installed metadata or apply the package metadata. The same import command serves humans and automated callers. See [CLI examples](../CLI-SPECIFICATION.md#review-metadata-during-import).
 
 For the Tkinter starter, review its [UI evaluation guide](../../blueprints/python-tkinter/docs/ui-evaluation.md) alongside the acceptance checklist. The [generated customization guide](../../blueprints/python-tkinter/reference/docs/UI-DESIGN.md) shows where to supply each app's pages, table columns, fields and callbacks.

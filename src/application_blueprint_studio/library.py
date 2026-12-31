@@ -84,8 +84,15 @@ def _check_certificate(connection: sqlite3.Connection, version: dict, package: P
         raise StudioError(5, "certification-integrity", "Installed certification does not have complete exact-version evidence.") from exc
 
 
-def _find(connection: sqlite3.Connection, key: str, version: str | None) -> dict:
-    if version is None:
+def _version_order(row: dict | sqlite3.Row) -> tuple[int, ...]:
+    return tuple(map(int, row["version"].split(".")))
+
+
+def _find(connection: sqlite3.Connection, key: str, version: str | None, *, latest: bool = False) -> dict:
+    if version is None and latest:
+        rows = connection.execute(VERSIONS + " AND v.blueprint_key=?", (key,))
+        row = max(rows, key=_version_order, default=None)
+    elif version is None:
         row = connection.execute(VERSIONS + " AND v.blueprint_key=? ORDER BY a.version_id IS NOT NULL DESC, v.imported_at DESC, v.version_id DESC LIMIT 1", (key,)).fetchone()
     else:
         row = connection.execute(VERSIONS + " AND v.blueprint_key=? AND v.version_label=?", (key, version)).fetchone()
@@ -112,12 +119,21 @@ class BlueprintRepository:
         """List installed versions and lifecycle without reading any entry BLOBs."""
         with self.database.connect() as connection:
             rows = [dict(row) for row in connection.execute(VERSIONS)]
-        return sorted(rows, key=lambda row: (row["blueprint_id"], tuple(map(int, row["version"].split(".")))))
+        return sorted(rows, key=lambda row: (row["blueprint_id"], _version_order(row)))
 
-    def describe(self, key: str, version: str | None, *, files: bool = False) -> dict:
-        """Fetch two bounded control files and optionally the BLOB-free inventory."""
+    def versions_by_blueprint(self) -> dict[str, list[dict]]:
+        """Group installed versions by blueprint ID, newest first within each group."""
+        grouped = {}
+        for row in self.versions():
+            grouped.setdefault(row["blueprint_id"], []).append(row)
+        for versions in grouped.values():
+            versions.reverse()
+        return grouped
+
+    def describe(self, key: str, version: str | None, *, files: bool = False, latest: bool = False) -> dict:
+        """Fetch bounded controls and optionally the inventory, with opt-in latest-version lookup."""
         with self.database.connect() as connection:
-            summary = _find(connection, key, version)
+            summary = _find(connection, key, version, latest=latest)
             identifier = summary["version_id"]
             summary["manifest"] = _control(connection, identifier, "blueprint.json")
             summary["schema"] = _control(connection, identifier, "schema.json")
@@ -129,10 +145,11 @@ class BlueprintRepository:
                 summary["files"] = [dict(row) for row in connection.execute(INVENTORY, (identifier,))]
             return summary
 
-    def snapshot(self, key: str, version: str | None, *, certified: bool = False) -> tuple[dict, Package]:
-        """Read and independently validate all bytes within one consistent snapshot."""
+    def snapshot(self, key: str, version: str | None, *, certified: bool = False,
+                 latest: bool = False) -> tuple[dict, Package]:
+        """Resolve and validate an exact snapshot, with opt-in latest-version lookup."""
         with self.database.connect() as connection:
-            summary = _find(connection, key, version)
+            summary = _find(connection, key, version, latest=latest)
             if certified and summary["policy_version"] != POLICY:
                 raise StudioError(3, "certification-required", "The selected version needs a current certification.")
             package = _snapshot(connection, summary)

@@ -24,6 +24,9 @@ class LibraryView:
         self.meta_rows = {}
         self.search_keys = None
         self.current = None
+        self.current_metadata_key = None
+        self.version_key = None
+        self.selection_retry = None
         body = app.body
         top = ttk.Frame(body)
         top.pack(fill="x", pady=(0, 7))
@@ -33,7 +36,7 @@ class LibraryView:
             ttk.Button(top, text=label, command=action).pack(side="left", padx=(0, 5))
         search = ttk.Frame(body)
         search.pack(fill="x", pady=(0, 7))
-        ttk.Label(search, text="Filter versions").pack(side="left", padx=(0, 6))
+        ttk.Label(search, text="Filter blueprints").pack(side="left", padx=(0, 6))
         self.filter = tk.StringVar(search)
         ttk.Entry(search, textvariable=self.filter, width=24).pack(side="left")
         self.filter.trace_add("write", lambda *_: self.display_versions())
@@ -51,6 +54,10 @@ class LibraryView:
         self.table.bind("<<TreeviewSelect>>", self.load_selected)
         actions = ttk.Frame(details)
         actions.pack(fill="x", pady=(7, 4))
+        ttk.Label(actions, text="Version").pack(side="left", padx=(0, 6))
+        self.version = ttk.Combobox(actions, state="disabled", width=16)
+        self.version.pack(side="left", padx=(0, 10))
+        self.version.bind("<<ComboboxSelected>>", self.load_selected)
         ttk.Button(actions, text="Verify on this computer…", command=self.verify).pack(side="left")
         self.tabs = ttk.Notebook(details)
         self.tabs.pack(fill="both", expand=True)
@@ -203,6 +210,8 @@ class LibraryView:
                     "catalogs": {kind: self.studio.metadata.catalog(kind)
                                  for kind in ("category", "technology", "platform", "keyword")}}
         def ready(bundle):
+            if self.version_key != key:
+                return
             item = bundle["item"]
             self._set_metadata_mode(False)
             self.current_metadata_key = key
@@ -247,14 +256,15 @@ class LibraryView:
 
     def _metadata_saved(self, item: dict) -> None:
         """Refresh the saved snapshot and return the screen to read-only mode."""
-        self.current_metadata = item
-        self.edit_associations = {}
         self.meta_rows[item["blueprint_id"]] = item
+        if self.current_metadata_key == item["blueprint_id"]:
+            self.current_metadata = item
+            self.edit_associations = {}
+            self._display_saved_metadata(item)
+            self._set_metadata_mode(False)
+            for kind in self.lookup_widgets:
+                self.populate_lookup(kind)
         self.display_versions()
-        self._display_saved_metadata(item)
-        self._set_metadata_mode(False)
-        for kind in self.lookup_widgets:
-            self.populate_lookup(kind)
         self.app.status.set(f"Saved metadata for {item['name']}")
 
     def save_metadata(self) -> None:
@@ -334,9 +344,14 @@ class LibraryView:
     def refresh(self, *, imported: str | None = None) -> None:
         """Refresh version metadata without fetching blueprint contents."""
         def ready(items):
-            self.rows = {str(item["version_id"]): item for item in items["versions"]}
+            self.rows = items["versions"]
             self.meta_rows = {item["blueprint_id"]: item for item in items["metadata"]}
             self.search_keys = None
+            self.version_key = None
+            self.version.set("")
+            self.version.configure(state="disabled", values=())
+            self.current = None
+            self.current_metadata_key = None
             self.notice.configure(text="Versions installed" if self.rows else "Library is empty. Import a package to get started.")
             if imported:
                 self.notice.configure(text=f"Imported {imported}. You can now choose it in New Project.")
@@ -350,53 +365,94 @@ class LibraryView:
             self.notice.configure(text=str(error))
             self.app.set_text(self.description, "Open Settings → Administration → Data Management to check or restore the library database.")
 
-        self.app.work("Reading blueprint inventory", lambda: {"versions": self.repository.versions(), "metadata": self.studio.metadata.list()}, ready, unavailable)
+        self.app.work("Reading blueprint inventory", lambda: {
+            "versions": self.repository.versions_by_blueprint(), "metadata": self.studio.metadata.list()}, ready, unavailable)
 
     def display_versions(self) -> None:
-        """Apply the local filter and retain a previously selected version if visible."""
+        """Show one row per matching blueprint and retain the selection when visible."""
         selected = self.table.selection()
         query = self.filter.get().casefold().strip()
         self.table.delete(*self.table.get_children())
-        for identifier, item in self.rows.items():
-            if self.search_keys is not None and item["blueprint_id"] not in self.search_keys:
+        for key, versions in self.rows.items():
+            if self.search_keys is not None and key not in self.search_keys:
                 continue
-            if query and query not in f"{item['blueprint_id']} {item['version']}".casefold():
+            meta = self.meta_rows.get(key, {})
+            if query and query not in meta.get("name", "").casefold() and not any(
+                    query in f"{key} {row['version']}".casefold() for row in versions):
                 continue
-            lifecycle = "Active" if item["active"] else "Certified" if item["policy_version"] == POLICY else "Imported"
-            meta = self.meta_rows.get(item["blueprint_id"], {})
-            self.table.insert("", "end", iid=identifier, values=(meta.get("name") or item["blueprint_id"],
-                meta.get("category") or "Uncategorized", meta.get("description", "")[:90], item["version"], lifecycle))
+            self.table.insert("", "end", iid=key, values=(meta.get("name") or key,
+                meta.get("category") or "Uncategorized", meta.get("description", "")[:90]))
+            self.show_row_version(key, versions[0])
         if selected and self.table.exists(selected[0]):
             self.table.selection_set(selected[0])
         elif self.table.get_children():
             self.table.selection_set(self.table.get_children()[0])
-        else:
-            self.current = None
-            self.files.delete(*self.files.get_children())
+        self.load_selected()
 
-    def selected(self) -> dict | None:
+    def show_row_version(self, key: str, row: dict) -> None:
+        """Display the version and lifecycle represented by a blueprint row."""
+        lifecycle = "Active" if row["active"] else "Certified" if row["policy_version"] == POLICY else "Imported"
+        self.table.set(key, "Version", row["version"])
+        self.table.set(key, "Lifecycle", lifecycle)
+
+    def selected(self, *, prompt: bool = True) -> dict | None:
         """Return the selected installed identity or prompt the user to select one."""
         selection = self.table.selection()
-        if selection:
-            return self.rows.get(selection[0])
-        self.app.status.set("Select one installed blueprint version.")
+        index = self.version.current()
+        if selection and selection[0] == self.version_key and index >= 0:
+            return self.rows[self.version_key][index]
+        if prompt:
+            self.app.status.set("Select one installed blueprint version.")
         return None
 
     def load_selected(self, _=None) -> None:
         """Populate metadata and the file hierarchy without prefetching file blobs."""
-        item = self.selected()
-        if not item or self.app.busy:
+        selection = self.table.selection()
+        key = selection[0] if selection else None
+        if key != self.version_key:
+            if self.version_key and self.table.exists(self.version_key):
+                self.show_row_version(self.version_key, self.rows[self.version_key][0])
+            self.version_key = key
+            self.version.set("")
+            self.version.configure(state="readonly" if key else "disabled",
+                                   values=[row["version"] for row in self.rows.get(key, [])])
+            if key:
+                self.version.current(0)
+        item = self.selected(prompt=False)
+        if not item or key != self.current_metadata_key:
+            self.current_metadata_key = None
+            self.current_metadata = {}
+            self._display_saved_metadata({})
+            self._set_metadata_mode(False)
+        if item:
+            self.show_row_version(key, item)
+        if item and self.current and self.current["version_id"] == item["version_id"]:
+            return
+        self.current = None
+        self.files.delete(*self.files.get_children())
+        self.app.set_text(self.preview, "Select one file for a bounded preview.")
+        if not item:
+            self.app.set_text(self.description, "Select a blueprint to view its metadata and evidence.")
+            return
+        if self.app.busy:
+            if self.selection_retry is None:
+                def retry():
+                    self.selection_retry = None
+                    if self.app.library_view is self and self.table.winfo_exists():
+                        self.load_selected()
+                self.selection_retry = self.app.root.after(50, retry)
             return
 
         def ready(value):
+            if self.selected(prompt=False) != item:
+                return
             self.current = value
-            self.files.delete(*self.files.get_children())
             for path in value["files"]:
                 parent, _, name = path["path"].rpartition("/")
                 self.files.insert(parent, "end", iid=path["path"], text=name, values=(path["kind"], path["size"]))
-            self.app.set_text(self.preview, "Select one file for a bounded preview.")
             self.app.set_text(self.description, {key: entry for key, entry in value.items() if key != "files"})
-            self._show_metadata(item["blueprint_id"])
+            if self.current_metadata_key != key:
+                self._show_metadata(key)
 
         self.app.work("Reading version metadata", lambda: self.repository.describe(item["blueprint_id"], item["version"], files=True), ready)
 
@@ -409,6 +465,8 @@ class LibraryView:
         key, version = self.current["blueprint_id"], self.current["version"]
 
         def ready(info):
+            if not self.current or (self.current["blueprint_id"], self.current["version"]) != (key, version):
+                return
             text = info.pop("text")
             self.app.set_text(self.preview, "\n".join(f"{key}: {value}" for key, value in info.items()) + (f"\n\n{text}" if text else ""))
 

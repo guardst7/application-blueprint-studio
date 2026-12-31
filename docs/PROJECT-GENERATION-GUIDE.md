@@ -29,7 +29,7 @@ PYTHONPATH="$studio/src" "$python" -m application_blueprint_studio --json doctor
 
 Use `doctor` to inspect the CLI's actual runtime data directory and database state. If it reports that `blueprints.db` is missing, do not assume the library is empty or initialize a different library without checking. The desktop app and CLI may be using different runtime directories. Use the intended Studio library explicitly with the global `--data-dir PATH` option (which must appear before the command), or follow the documented database recovery/initialization procedure. This path stores Studio's blueprint library and generation history only; it does not set the new project destination.
 
-List installed blueprint versions and select the requested exact version:
+List installed blueprint versions to check availability:
 
 ```text
 abs-studio [--data-dir STUDIO_RUNTIME_DIR] --json blueprint list
@@ -41,7 +41,7 @@ The command examples below use the installed `abs-studio` name for brevity. In a
 
 ## 3. Prepare and plan the setup
 
-Create a setup JSON using [the project setup schema](schemas/project-setup-v1.schema.json). Set `repository_parent` to the confirmed repository parent, and pin `blueprint_id`, `blueprint_version`, and `expected_digest` to the installed version. Set the project's name, slug, Python identifier, targets, options, and Git behavior. Keep the setup file outside Studio source and outside the generated project.
+Create a setup JSON using [the project setup schema](schemas/project-setup-v1.schema.json). Set `repository_parent` to the confirmed repository parent and `blueprint_id` to the chosen blueprint. When a specific version is requested, set `blueprint_version` and use the corresponding `expected_digest` to pin its content. When the version is omitted, Studio selects the highest installed version by numeric order, as in New Project. Use the pinned setup returned by the plan to generate the version you reviewed. Set the project's name, slug, Python identifier, targets, options, and Git behavior. Keep the setup file outside Studio source and outside the generated project.
 
 Run a write-free plan:
 

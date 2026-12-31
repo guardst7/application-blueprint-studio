@@ -16,7 +16,7 @@ from application_blueprint_studio.application import Studio
 from application_blueprint_studio.domain import canonical
 from application_blueprint_studio.gui import Desktop, NAVIGATION
 from application_blueprint_studio.metadata import METADATA_FIELDS
-from application_blueprint_studio.packages import validate_entries
+from application_blueprint_studio.packages import load_package, validate_entries
 from application_blueprint_studio.processes import platform_id
 from fixture_package import config, fixture, metadata_fixture
 
@@ -129,7 +129,7 @@ def verify_metadata_import(app: Desktop, parent: Path) -> None:
             assert studio.metadata.get(key) == old
             assert studio.metadata.catalog("keyword") == old_keywords
 
-    view._show_metadata(key)
+    view.table.selection_set(key)
     wait(app)
     assert view.readonly_fields["name"].get("1.0", "end-1c") == initial["name"]
     assert view.readonly_fields["description"].get("1.0", "end-1c") == changed["description"]
@@ -165,13 +165,29 @@ def main() -> None:
             studio.verification.verify("synthetic-contract", "1.0.0", allow_execute=True)
             studio.verification.certify("synthetic-contract", "1.0.0", confirm=True, operator="Native test")
             studio.lifecycle("activate", "synthetic-contract", "1.0.0", confirm=True, operator="Native test")
+            latest = validate_entries(fixture("1.10.0", targets=[host]))
+            studio.library.install(latest)
+            studio.install(metadata_fixture(parent / "older.zip", "1.9.0", targets=[host]))
             view = app.library_view
             view.refresh()
             wait(app)
-            assert view.current["digest"] == package.digest
-            view.tabs.select(2)
-            view._show_metadata("synthetic-contract")
+            assert view.table.get_children() == ("synthetic-contract",)
+            assert view.table.set("synthetic-contract", "Version") == "1.10.0"
+            assert view.version.cget("values") == ("1.10.0", "1.9.0", "1.0.0")
+            assert view.current["digest"] == latest.digest
+            view.version.set("1.0.0")
+            view.version.event_generate("<<ComboboxSelected>>")
             wait(app)
+            assert view.current["digest"] == package.digest
+            assert view.table.set("synthetic-contract", "Version") == "1.0.0"
+            exported = parent / "exported-older.zip"
+            with patch("application_blueprint_studio.gui_library.simpledialog.askstring", return_value="zip"), \
+                    patch("application_blueprint_studio.gui_library.filedialog.asksaveasfilename", return_value=str(exported)), \
+                    patch.object(app, "detail"):
+                child_button(app.body, "Export…").invoke()
+                wait(app)
+            assert load_package(exported).digest == package.digest
+            view.tabs.select(2)
             assert not view.metadata_editor.winfo_manager()
             assert view.metadata_readonly.winfo_manager()
             assert len(view.readonly_fields) == 8
@@ -278,10 +294,24 @@ def main() -> None:
             assert "Fixture" in view.preview.get("1.0", "end-1c")
             app.show("New Project")
             wait(app)
+            blueprint, versions = descendants(app.body, ttk.Combobox)
+            assert blueprint.cget("values") == ("synthetic-contract",)
+            assert versions.cget("values") == ("1.10.0", "1.9.0", "1.0.0")
+            setup = config(parent, targets=[host])
+            omitted = parent / "setup-omitted-version.json"
+            omitted.write_text(json.dumps(setup), encoding="utf-8")
+            cli = subprocess.run([sys.executable, "-m", "application_blueprint_studio", "--data-dir", str(studio.data),
+                                  "--json", "project", "plan", "--config", str(omitted)],
+                                 capture_output=True, text=True, timeout=30, check=True)
+            cli_plan = json.loads(cli.stdout)["data"]
+            assert versions.get() == cli_plan["setup"]["blueprint_version"] == "1.10.0"
+            assert cli_plan["digest"] == latest.digest
+            versions.set("1.0.0")
+            versions.event_generate("<<ComboboxSelected>>")
             child_button(app.body, "Next").invoke()
             wait(app)
             assert app.wizard.step == 1 and app.wizard.selected["blueprint_id"] == "synthetic-contract"
-            setup = config(parent, targets=[host])
+            assert app.wizard.selected["digest"] == package.digest
             for key, field in app.wizard.fields.items():
                 field.set(setup["repository_parent"] if key == "repository_parent" else setup["project"][key])
             child_button(app.body, "Next").invoke()
@@ -314,7 +344,8 @@ def main() -> None:
                 child_button(app.body, "Generate…").invoke()
                 wait(app)
             assert app.wizard.step == 5 and app.wizard.result["verification"] == "passed"
-            assert (parent / "example" / ".abs-provenance.json").is_file()
+            provenance = json.loads((parent / "example" / ".abs-provenance.json").read_text(encoding="utf-8"))
+            assert (provenance["blueprint_version"], provenance["digest"]) == ("1.0.0", package.digest)
             assert studio.history(app.wizard.result["job_id"])["status"] == "succeeded"
             for page in NAVIGATION:
                 app.nav[page].invoke()
@@ -327,7 +358,7 @@ def main() -> None:
             with patch("application_blueprint_studio.gui_library.filedialog.askdirectory", return_value=str(source)), \
                     patch("application_blueprint_studio.gui_library.messagebox.askyesno", side_effect=[False, True]) as prompt:
                 child_button(app.body, "Import folder…").invoke()
-                assert [row["blueprint_id"] for row in studio.library.versions()] == ["synthetic-contract"]
+                assert {row["blueprint_id"] for row in studio.library.versions()} == {"synthetic-contract"}
                 child_button(app.body, "Import folder…").invoke()
                 wait(app)
                 assert prompt.call_count == 2
@@ -336,13 +367,30 @@ def main() -> None:
             assert "Imported Python Tkinter Desktop 1.0.1" in app.library_view.notice.cget("text")
             assert "New Project" in app.library_view.notice.cget("text")
             verify_metadata_import(app, parent)
+            app.wizard.step = 0
+            app.show("New Project")
+            wait(app)
+            blueprint, versions = descendants(app.body, ttk.Combobox)
+            assert blueprint.cget("values") == ("native-metadata", "python-tkinter", "synthetic-contract")
+            for key, labels in (("python-tkinter", ("1.0.1",)),
+                                ("synthetic-contract", ("1.10.0", "1.9.0", "1.0.0"))):
+                blueprint.set(key)
+                blueprint.event_generate("<<ComboboxSelected>>")
+                wait(app)
+                assert versions.cget("values") == labels
+                assert versions.get() == labels[0]
+            app.wizard.load(setup)
+            wait(app)
+            assert app.wizard.draft["blueprint_version"] == "1.10.0"
+            assert app.wizard.draft["expected_digest"] == latest.digest
             root.geometry("900x640")
             root.update()
             assert root.winfo_width() >= 850
             print(canonical({"status": "passed", "platform": sys.platform, "screens": NAVIGATION,
                              "verified": ["recovery", "lazy file preview", "generic option form", "setup and profile",
                                           "metadata read-only, edit, save, cancel, navigation discard and search",
-                                          "GUI and CLI plan parity", "native generation", "history", "resize",
+                                          "one row per blueprint, numeric version selection, older export",
+                                          "GUI and CLI version parity, pinned setup and older generation", "history", "resize",
                                           "metadata import dialog in all themes, cancel, keep, overwrite, edit and search",
                                           "bundled blueprint import from source-folder selection"]}).decode())
         finally:

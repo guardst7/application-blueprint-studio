@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 
+from application_blueprint_studio.application import Studio
 from application_blueprint_studio.packages import export_package, validate_entries
 from application_blueprint_studio.processes import platform_id
 from fixture_package import config, fixture, metadata_fixture
@@ -120,8 +121,23 @@ class CommandTests(unittest.TestCase):
         self.call("blueprint", "certify", *selectors, "--confirm", "--operator", "Fixture owner")
         self.call("blueprint", "activate", *selectors, "--confirm", "--operator", "Fixture owner")
         self.assertTrue(self.call("blueprint", "list")["versions"][0]["active"])
+        self.call("blueprint", "import", "--source", str(metadata_fixture(self.root / "1.10.0.zip", "1.10.0", targets=[host])))
+        self.call("blueprint", "import", "--source", str(metadata_fixture(self.root / "1.9.0.zip", "1.9.0", targets=[host])))
+        self.call("blueprint", "import", "--source", str(metadata_fixture(self.root / "2.0.0.zip", "2.0.0", targets=[host])))
+        versions = self.call("blueprint", "list")["versions"]
+        self.assertEqual([row["version"] for row in versions], ["1.0.0", "1.9.0", "1.10.0", "2.0.0"])
+        self.assertEqual(Studio(self.data).library.describe("synthetic-contract", None)["version"], "1.0.0")
         setup = self.root / "setup.json"
-        setup.write_text(json.dumps(config(self.root, targets=[host])), encoding="utf-8")
+        draft = config(self.root, targets=[host])
+        setup.write_text(json.dumps(draft), encoding="utf-8")
+        latest = self.call("project", "plan", "--config", str(setup))
+        self.assertEqual(latest["setup"]["blueprint_version"], "2.0.0")
+        self.assertEqual(latest["digest"], versions[-1]["digest"])
+        setup.write_text(json.dumps(dict(draft, blueprint_version="9.0.0")), encoding="utf-8")
+        self.call("project", "plan", "--config", str(setup), code=3)
+        setup.write_text(json.dumps(dict(draft, blueprint_version="1.0.0", expected_digest=latest["digest"])), encoding="utf-8")
+        self.call("project", "plan", "--config", str(setup), code=4)
+        setup.write_text(json.dumps(dict(draft, blueprint_version="1.0.0", expected_digest=package.digest)), encoding="utf-8")
         planned = self.call("project", "plan", "--config", str(setup))
         self.assertEqual(planned["digest"], package.digest)
         self.assertFalse(Path(planned["destination"]).exists())
@@ -130,3 +146,5 @@ class CommandTests(unittest.TestCase):
         record = self.call("history", "show", "--job", result["job_id"])
         self.assertEqual(record["status"], "succeeded")
         self.assertEqual(record["blueprint_digest"], package.digest)
+        provenance = json.loads((self.root / "example" / ".abs-provenance.json").read_text(encoding="utf-8"))
+        self.assertEqual((provenance["blueprint_version"], provenance["digest"]), ("1.0.0", package.digest))

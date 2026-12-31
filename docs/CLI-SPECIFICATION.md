@@ -37,6 +37,8 @@ Executable name `abs-studio`; source equivalent `python -m application_blueprint
 
 Discovery example: `abs-studio --json blueprint metadata search --query desktop --category "Desktop App" --technology Python`. The machine-readable `data.blueprints` array includes the blueprint identifier and all metadata fields, including generation instructions and prerequisites. Catalog values are available with `blueprint metadata catalog --kind keyword` (or the other three kinds); `--category`, `--technology`, `--platform`, and `--keyword` filters resolve normalized lookup labels. Individual assignments can be managed with `blueprint metadata associate`.
 
+When a project setup omits `blueprint_version`, `project plan` and `project create` resolve the highest installed version by numeric major, minor, and patch order. A supplied version must match an installed version exactly. A supplied `expected_digest` must match the resolved package. Use the pinned setup from the reviewed plan when creating that exact project. `blueprint list` continues to report every installed version.
+
 ## Review metadata during import
 
 Run the ordinary import command for a package directory or ZIP.

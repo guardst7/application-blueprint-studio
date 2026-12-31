@@ -7,7 +7,7 @@ Practical desktop workspace, native controls and responsive/resizable layouts. N
 - Home: prominent New Project and Blueprint Library actions, plus recent real generation records and actionable empty states.
 - Projects: generated project records backed by existing generation history; open the available output or inspect its exact result.
 - New Project: prominent action that opens the multi-step wizard (below), not a duplicate sidebar destination.
-- Blueprint Library: list imported identity/version, description, platform and local availability; filter/search; file tree/lazy preview; import ZIP or folder; export and compare. Technical evidence stays in secondary details/CLI. Local use does not require certification or activation.
+- Blueprint Library: show one row per installed blueprint ID with its discovery metadata and latest version by default. Use the Version selector for older installed versions and their file inventory, export, comparison, and verification. Technical evidence stays in secondary details/CLI. Local use does not require certification or activation.
 - Setup Profiles: reusable non-secret setup metadata, open/save/export/delete with confirmation.
 - Generation History: filters, job details, result, diagnostic output, project location, copy exact command/provenance; show unavailable path rather than recreate.
 - Settings: General preferences and a separate Administration area for database status, integrity, backup, restore, explicit initialization, migrations and runtime diagnostics.
@@ -18,7 +18,7 @@ At first launch, the application lifecycle initializes both databases only after
 ## Wizard
 | Step | Data/actions |
 |---|---|
-| 1 Blueprint | List all safely imported versions; prefer an existing active version when present, otherwise select the latest imported version. |
+| 1 Blueprint | Select a blueprint and one of its installed versions. Choosing a blueprint defaults to the highest numeric version. |
 | 2 Project | Name, slug, compatible language identifier, author, description, version, SPDX license choice, existing approved repository parent; validate as typed. |
 | 3 Platform / features | Target platforms from manifest, schema-driven controls for options; show dependency and constraints; mandatory features displayed as fixed. |
 | 4 Review | Exact destination, selected version/digest, resolved settings, planned files/verification, Git options, prerequisites, warnings. Save JSON/profile and exact CLI command. Dry-run performs no writes beyond explicitly saving profile. |

@@ -1,5 +1,21 @@
 # Implementation plan and tracker
 
+## New Project autofill
+
+- Updated `wizard.py` and `gui.py` to suggest a folder slug and Python identifier, preserve manual edits and loaded setups, and start a fresh draft from the generation result. `repositories.py` saves the repository parent and author in one transaction after successful wizard generation. Documented the workflow in `docs/GUI-DESIGN.md`.
+- Set `C:\Repos` and `Sean T.` in the checkout's live `db/application.db`. Verified both values appear in the native New Project form before generation. Keep this local database change out of source control.
+- Windows Python 3.13.3 passed `python -m unittest discover -s tests -v` (40 tests), `python tests/native_gui.py`, `python tests/native_palettes.py`, and `python db/verify_databases.py` with the project's virtual environment and `PYTHONPATH=src;tests` for the test suite. The live application database passed the CLI `database check --database application` using `--data-dir db`.
+- Verification is PARTIAL across the supported desktop platforms. Native Linux remains to be tested on a Linux desktop.
+
+## Python Interactive Analytics Studio 1.0.0
+
+- Built the independent analytics source under `blueprints/python-interactive-analytics-studio/` and the [versioned import ZIP](artifacts/blueprints/python-interactive-analytics-studio-1.0.0.zip). The design's catalog lists 24 visual components across nine workspaces. The generated application includes coordinated filters, background SQLite reads, CSV and database lifecycle examples, native screenshots and a customization guide.
+- Verified the sealed artifact with ordinary CLI import and generation in a disposable ABS library and native New Project generation. Published a separate [generated reference ZIP](artifacts/examples/operations-analytics-reference-1.0.0.zip).
+- After owner authorization, imported the verified ZIP into the checkout launcher library at `db/blueprints.db`. Installed row 14 matches the published package digest, the discovery metadata is present, and the schema 4 database check passed.
+- Windows Python 3.13.3 passed 13 analytics tests, zero/single/multi-palette native checks, both independent Windows source launches, 40 ABS regressions, ABS native Tk and palette tests, and both seed checks. The full-scope warm median was 227.0 ms at 8,709 observations and 947.3 ms at 34,837 observations.
+- Status is PARTIAL. Native Linux and CPython 3.12 execution remain pending. The enlarged full-scope benchmark is above the proposed 500 ms target. See the [verification report](artifacts/evidence/python-interactive-analytics-studio/VERIFICATION.md) for commands, evidence and the Windows folder-loader result.
+- The normal Windows account `seant` read and staged all 101 deliverable paths using temporary Git storage. The live index was preserved.
+
 ## Mobile PWA blueprints 1.0.0
 
 - Implemented PWA – Basic Mobile and PWA – Interactive Mobile on `main` from `acbc8b7`. Basic Mobile uses the compact utility patterns of Say-It-Here and Take-My-Meds for a records starter. Interactive Mobile uses Chord Room’s grouped tool navigation and display-first layout for a curve plot and area grid. [Reference and design notes](docs/blueprint-development/MOBILE-PWA-DESIGN.md)

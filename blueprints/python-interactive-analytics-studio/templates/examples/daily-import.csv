@@ -1,0 +1,5 @@
+asset_code,business_date,scheduled_min,running_min,output_units,planned_units
+N-01,2026-01-01,480,414,320,345
+S-03,2026-01-01,480,390,290,330
+E-02,2026-01-02,240,216,175,180
+W-05,2026-01-02,240,0,0,180

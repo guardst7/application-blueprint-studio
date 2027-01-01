@@ -1,0 +1,29 @@
+{
+  "name": "Python Interactive Analytics Studio",
+  "description": "Standalone SQLite-backed operations dashboards and a reusable library of interactive desktop analytics components.",
+  "category": "Python Desktop",
+  "technologies": [
+    "Python",
+    "Tkinter",
+    "Matplotlib",
+    "SQLite",
+    "SQLAlchemy"
+  ],
+  "keywords": [
+    "dashboard",
+    "analytics",
+    "visualization",
+    "gauges",
+    "cross-filtering",
+    "relational database",
+    "offline",
+    "data quality",
+    "reporting"
+  ],
+  "platforms": [
+    "Windows",
+    "Linux"
+  ],
+  "generation_instructions": "Choose the blueprint in New Project. Select compatible palettes if needed. Create the project, install requirements explicitly and run the launcher in the generated README.",
+  "prerequisites": "CPython 3.12 or 3.13, Tcl/Tk, SQLite 3.38+ and the pinned runtime wheels listed in the generated README."
+}

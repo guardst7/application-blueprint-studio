@@ -1,0 +1,18 @@
+test_calendar_search_sort_and_page (test_analytics.DatabaseTests.test_calendar_search_sort_and_page) ... ok
+test_catalog_nonempty_and_missing_scopes (test_analytics.DatabaseTests.test_catalog_nonempty_and_missing_scopes) ... ok
+test_event_and_range_cohorts (test_analytics.DatabaseTests.test_event_and_range_cohorts) ... ok
+test_exact_sqlite_fixture_and_utc_boundaries (test_analytics.DatabaseTests.test_exact_sqlite_fixture_and_utc_boundaries) ... ok
+test_foreign_keys_backup_and_migration_recovery (test_analytics.DatabaseTests.test_foreign_keys_backup_and_migration_recovery) ... ok
+test_histogram_waterfall_and_prior (test_analytics.DatabaseTests.test_histogram_waterfall_and_prior) ... ok
+test_import_rollback_reversal_and_export (test_analytics.DatabaseTests.test_import_rollback_reversal_and_export) ... ok
+test_seed_coverage_and_independent_totals (test_analytics.DatabaseTests.test_seed_coverage_and_independent_totals) ... ok
+test_selection_agrees_across_dashboard_and_export (test_analytics.DatabaseTests.test_selection_agrees_across_dashboard_and_export) ... ok
+test_exact_independent_fact_fixture_and_fake_repository (test_analytics.DomainTests.test_exact_independent_fact_fixture_and_fake_repository) ... ok
+test_palette_and_settings_fallback (test_analytics.DomainTests.test_palette_and_settings_fallback) ... ok
+test_utc_dst_bucketing_and_zero (test_analytics.DomainTests.test_utc_dst_bucketing_and_zero) ... ok
+test_worker_rejects_stale_and_accepts_current_failure (test_analytics.DomainTests.test_worker_rejects_stale_and_accepts_current_failure) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 6.693s
+
+OK

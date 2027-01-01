@@ -338,10 +338,15 @@ class ApplicationRepository:
 
     def save_setting(self, key: str, value: object) -> None:
         """Insert or update a single setting atomically."""
+        self.save_settings({key: value})
+
+    def save_settings(self, values: dict[str, object]) -> None:
+        """Insert or update JSON settings together in one write transaction."""
+        now = utc_now()
         with self.database.connect(write=True) as connection:
-            connection.execute("""INSERT INTO application_settings VALUES (?,?,?)
+            connection.executemany("""INSERT INTO application_settings VALUES (?,?,?)
                 ON CONFLICT(setting_key) DO UPDATE SET value_json=excluded.value_json,updated_at=excluded.updated_at""",
-                (key, canonical(value).decode(), utc_now()))
+                ((key, canonical(value).decode(), now) for key, value in values.items()))
 
     def profiles(self) -> list[dict]:
         """Read saved setups and their names, sorted for display."""

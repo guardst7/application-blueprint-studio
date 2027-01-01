@@ -1,0 +1,132 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "python-interactive-analytics-studio",
+  "version": "1.0.0",
+  "display_name": "Python Interactive Analytics Studio",
+  "description": "Standalone SQLite-backed operations dashboards and a reusable library of interactive desktop analytics components.",
+  "category": "desktop",
+  "target_platforms": [
+    "windows",
+    "linux"
+  ],
+  "mandatory_features": [
+    "analytics",
+    "sqlite",
+    "palette",
+    "background-queries",
+    "cross-filtering",
+    "drill-through",
+    "import-export",
+    "testing",
+    "docs"
+  ],
+  "tools": [
+    {
+      "id": "python",
+      "executable": "python",
+      "requirement": "CPython 3.12 or 3.13 with Tcl/Tk and SQLite 3.38+"
+    }
+  ],
+  "file_rules": [
+    {
+      "path": "README.md",
+      "mode": "render"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "render"
+    },
+    {
+      "path": "pyproject.toml",
+      "mode": "render"
+    },
+    {
+      "path": "src/__PROJECT_ID__/project.py",
+      "mode": "render"
+    },
+    {
+      "path": "scripts/run.py",
+      "mode": "render"
+    },
+    {
+      "path": "scripts/verify_demo.py",
+      "mode": "render"
+    },
+    {
+      "path": "tests/project_imports.py",
+      "mode": "render"
+    }
+  ],
+  "checks": [
+    {
+      "id": "generated-source-check",
+      "phase": "generation",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "tool": "python",
+      "argv": [
+        "scripts/check_source.py"
+      ],
+      "cwd": ".",
+      "timeout_seconds": 30
+    }
+  ],
+  "palette": {
+    "output": "src/__PROJECT_ID__/palette-bundle.json",
+    "required_roles": [
+      "background",
+      "surface",
+      "text",
+      "textMuted",
+      "border",
+      "primary",
+      "onPrimary",
+      "primaryHover",
+      "selection"
+    ],
+    "optional_roles": [
+      "navigation",
+      "onNavigation",
+      "chart1",
+      "chart2",
+      "chart3",
+      "chart4",
+      "chart5",
+      "success",
+      "warning",
+      "danger"
+    ],
+    "contrast_pairs": [
+      [
+        "text",
+        "background"
+      ],
+      [
+        "text",
+        "surface"
+      ],
+      [
+        "text",
+        "selection"
+      ],
+      [
+        "textMuted",
+        "background"
+      ],
+      [
+        "textMuted",
+        "surface"
+      ],
+      [
+        "onPrimary",
+        "primary"
+      ],
+      [
+        "onPrimary",
+        "primaryHover"
+      ]
+    ]
+  }
+}

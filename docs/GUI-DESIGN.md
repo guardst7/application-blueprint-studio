@@ -28,6 +28,8 @@ At first launch, the application lifecycle initializes both databases only after
 
 Both GUI and CLI use the same schema/default rules, plan and services. No per-blueprint hardcoded controls: generic supported JSON Schema subset maps string/text, enum/select, boolean/checkbox, integer/number numeric input, arrays of enum/multi-select, nested object/group (specification). Unsupported forms may use validated JSON editor only if documented; never quietly ignore constraints.
 
+In a fresh New Project draft, the project name suggests a folder slug and Python identifier. For example, `My Recipe App` suggests `my-recipe-app` and `my_recipe_app`. Each field follows the name until you edit that field. A new draft also starts with the saved repository parent and author, which you can edit. Successful generation from the wizard saves both values for the next draft, including after a restart. A loaded setup or profile supplies its own values. Use **New Project** on the successful result screen to start another draft.
+
 ## Library workflows
 Import opens directory/archive picker, shows preflight errors and summary before commit. Preview new identity/version/digest and file count; import does not execute code, certify or activate. Export chooses new path, no overwrite; optional archive. Compare shows added/deleted/modified kind/hash/mode, text diff on selected file. Verify shows exact blueprint, trusted commands and host, authorization, timeouts, platform coverage. Certification shows unmet requirements and blocks approval until all passed. Activate is distinct explicit action. Delete only inactive version; display consequence (history retains identity but cannot regenerate removed content), require backup recommendation and confirmation.
 

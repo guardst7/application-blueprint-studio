@@ -1,5 +1,21 @@
 # Handoff
 
+## New Project autofill
+
+Start Studio with `launch-windows.bat` and open **New Project**. The project details form starts with `C:\Repos` and `Sean T.` in this checkout. Enter a project name to fill the folder slug and Python identifier. Each field remains editable, and successful wizard generation remembers the repository parent and author for the next project.
+
+Windows verification covered defaults before generation, live name suggestions, manual edits and wizard navigation, loaded profiles, failed and declined generation, and defaults after reopening Studio. See [TASK.md](TASK.md#new-project-autofill) for the test commands. Native Linux remains unverified.
+
+## Python Interactive Analytics Studio 1.0.0
+
+The checkout's Blueprint Library includes **Python Interactive Analytics Studio 1.0.0**. Choose it in New Project. The [versioned blueprint ZIP](artifacts/blueprints/python-interactive-analytics-studio-1.0.0.zip) is available for other libraries. The [generated reference ZIP](artifacts/examples/operations-analytics-reference-1.0.0.zip) contains the Windows-verified source output of the native wizard. The generated README documents runtime setup and launchers.
+
+- [Blueprint source and package build](blueprints/python-interactive-analytics-studio/README.md)
+- [Native captures of all workspaces and component gallery entries](blueprints/python-interactive-analytics-studio/templates/docs/SCREENSHOTS.md)
+- [Windows results, benchmark and pending platform checks](artifacts/evidence/python-interactive-analytics-studio/VERIFICATION.md)
+
+The import into `db/blueprints.db` was verified by the installed version, matching package digest, discovery metadata and the database check. Native Linux and CPython 3.12 verification remain pending.
+
 ## Mobile PWA starters
 
 The checkout library includes **PWA – Basic Mobile** and **PWA – Interactive Mobile**, both at 1.0.0. Select either in **New Project**. The generated README gives launcher, build, and test commands. The static runtime uses its own assets and the ABS palette snapshot created at generation.

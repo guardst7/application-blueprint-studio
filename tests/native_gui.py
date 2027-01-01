@@ -292,6 +292,10 @@ def main() -> None:
             view.files.selection_set("README.md")
             wait(app)
             assert "Fixture" in view.preview.get("1.0", "end-1c")
+            saved_parent = parent / "saved-repositories"
+            saved_parent.mkdir()
+            initial_defaults = {"repository_parent": str(saved_parent), "author": "Saved author"}
+            studio.application.save_settings(initial_defaults)
             app.show("New Project")
             wait(app)
             blueprint, versions = descendants(app.body, ttk.Combobox)
@@ -312,6 +316,23 @@ def main() -> None:
             wait(app)
             assert app.wizard.step == 1 and app.wizard.selected["blueprint_id"] == "synthetic-contract"
             assert app.wizard.selected["digest"] == package.digest
+            fields = app.wizard.fields
+            assert all(fields[key].get() == value for key, value in initial_defaults.items())
+            entries = {str(widget.cget("textvariable")): widget for widget in descendants(app.body, ttk.Entry)}
+            entries[str(fields["name"])].insert(0, "My Recipe App")
+            assert (fields["slug"].get(), fields["identifier"].get()) == ("my-recipe-app", "my_recipe_app")
+            slug_entry = entries[str(fields["slug"])]
+            slug_entry.delete(0, "end")
+            slug_entry.insert(0, "custom-folder")
+            fields["name"].set("3 Café Tools")
+            assert (fields["slug"].get(), fields["identifier"].get()) == ("custom-folder", "project_3_cafe_tools")
+            child_button(app.body, "Back").invoke()
+            wait(app)
+            child_button(app.body, "Next").invoke()
+            wait(app)
+            app.wizard.fields["name"].set("class")
+            assert app.wizard.fields["slug"].get() == "custom-folder"
+            assert app.wizard.fields["identifier"].get() == "project_class"
             for key, field in app.wizard.fields.items():
                 field.set(setup["repository_parent"] if key == "repository_parent" else setup["project"][key])
             child_button(app.body, "Next").invoke()
@@ -337,9 +358,18 @@ def main() -> None:
             app.wizard.load(profile["setup"])
             wait(app)
             assert app.wizard.step == 1 and app.wizard.fields["name"].get() == setup["project"]["name"]
+            fields = app.wizard.fields
+            fields["name"].set("Renamed draft")
+            for key in ("slug", "identifier", "author"):
+                assert fields[key].get() == setup["project"][key]
+            assert fields["repository_parent"].get() == str(parent)
+            fields["name"].set(setup["project"]["name"])
             child_button(app.body, "Next").invoke()
             child_button(app.body, "Review plan").invoke()
             wait(app)
+            with patch("application_blueprint_studio.wizard.messagebox.askyesno", return_value=False):
+                child_button(app.body, "Generate…").invoke()
+            assert studio.application.settings() == initial_defaults
             with patch("application_blueprint_studio.wizard.messagebox.askyesno", return_value=True):
                 child_button(app.body, "Generate…").invoke()
                 wait(app)
@@ -347,6 +377,27 @@ def main() -> None:
             provenance = json.loads((parent / "example" / ".abs-provenance.json").read_text(encoding="utf-8"))
             assert (provenance["blueprint_version"], provenance["digest"]) == ("1.0.0", package.digest)
             assert studio.history(app.wizard.result["job_id"])["status"] == "succeeded"
+            generated_defaults = {"repository_parent": str(parent), "author": setup["project"]["author"]}
+            assert studio.application.settings() == generated_defaults
+            child_button(app.body, "New Project").invoke()
+            wait(app)
+            child_button(app.body, "Next").invoke()
+            wait(app)
+            fields = app.wizard.fields
+            assert all(fields[key].get() == value for key, value in generated_defaults.items())
+            assert all(fields[key].get() == "" for key in ("name", "slug", "identifier"))
+            fields["name"].set("Occupied Destination")
+            fields["author"].set("Unsaved author")
+            fields["repository_parent"].set(str(saved_parent))
+            child_button(app.body, "Next").invoke()
+            child_button(app.body, "Review plan").invoke()
+            wait(app)
+            (saved_parent / "occupied-destination").mkdir()
+            with patch("application_blueprint_studio.wizard.messagebox.askyesno", return_value=True):
+                child_button(app.body, "Generate…").invoke()
+                wait(app)
+            assert app.wizard.result["status"] == "failed"
+            assert studio.application.settings() == generated_defaults
             for page in NAVIGATION:
                 app.nav[page].invoke()
                 wait(app)
@@ -367,7 +418,6 @@ def main() -> None:
             assert "Imported Python Tkinter Desktop 1.0.1" in app.library_view.notice.cget("text")
             assert "New Project" in app.library_view.notice.cget("text")
             verify_metadata_import(app, parent)
-            app.wizard.step = 0
             app.show("New Project")
             wait(app)
             blueprint, versions = descendants(app.body, ttk.Combobox)
@@ -386,8 +436,23 @@ def main() -> None:
             root.geometry("900x640")
             root.update()
             assert root.winfo_width() >= 850
+        finally:
+            for timer in root.tk.splitlist(root.tk.call("after", "info")):
+                root.after_cancel(timer)
+            root.destroy()
+
+        root = tk.Tk()
+        try:
+            app = Desktop(root, Studio(studio.data))
+            wait(app)
+            child_button(app.body, "New Project").invoke()
+            wait(app)
+            child_button(app.body, "Next").invoke()
+            wait(app)
+            assert all(app.wizard.fields[key].get() == value for key, value in generated_defaults.items())
             print(canonical({"status": "passed", "platform": sys.platform, "screens": NAVIGATION,
                              "verified": ["recovery", "lazy file preview", "generic option form", "setup and profile",
+                                          "live project suggestions, independent overrides, defaults after generation and restart",
                                           "metadata read-only, edit, save, cancel, navigation discard and search",
                                           "one row per blueprint, numeric version selection, older export",
                                           "GUI and CLI version parity, pinned setup and older generation", "history", "resize",

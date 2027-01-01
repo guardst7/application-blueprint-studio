@@ -120,6 +120,7 @@ class Desktop:
             return
         self.current = page
         if page == "New Project":
+            self.wizard = Wizard(self)
             self.wizard.show()
             return
         self.clear(page)

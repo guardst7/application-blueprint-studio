@@ -4,15 +4,18 @@ from __future__ import annotations
 
 from copy import deepcopy
 import json
+import keyword
 from pathlib import Path
+import re
 import shlex
 import os
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
+import unicodedata
 
 from .contracts import POLICY, defaults, option_node, setup_contract, validate
 from .domain import StudioError, canonical, read_json
-from .filesystem import checked_path, write_new
+from .filesystem import checked_path, portable, write_new
 from .gui_palettes import swatches
 from .palettes import incompatibility
 
@@ -20,6 +23,27 @@ from .palettes import incompatibility
 PROJECT_FIELDS = ("name", "slug", "identifier", "version", "author", "description", "license")
 LABELS = {"name": "Project name", "slug": "Folder slug", "identifier": "Python identifier", "version": "Project version",
           "author": "Author", "description": "Description", "license": "License", "repository_parent": "Repository parent"}
+
+
+def project_suggestions(name: str) -> dict[str, str]:
+    """Derive editable, portable slug and identifier suggestions from a display name."""
+    folded = unicodedata.normalize("NFKD", name.casefold())
+    text = "".join(char for char in folded if not unicodedata.combining(char))
+    words = re.findall(r"[a-z0-9]+", text)
+    if not words:
+        return dict.fromkeys(("slug", "identifier"), "project" if name.strip() else "")
+
+    suggestions = {}
+    for key, separator in (("slug", "-"), ("identifier", "_")):
+        value = separator.join(words)[:63].rstrip(separator)
+        try:
+            portable(value)
+        except StudioError:
+            value = "project" + separator + value
+        if key == "identifier" and (value[0].isdigit() or keyword.iskeyword(value)):
+            value = "project_" + value
+        suggestions[key] = value[:63].rstrip(separator)
+    return suggestions
 
 
 def config_command(data: Path, setup_path: Path, *, create: bool = True) -> str:
@@ -135,7 +159,8 @@ class Wizard:
         self.plan = None
         self.result = None
         self.setup_file = None
-        self.draft = {"contract_version": 1, "blueprint_id": "", "repository_parent": "",
+        self.automatic_fields = {"slug", "identifier"}
+        self.draft = {"contract_version": 1, "blueprint_id": "",
                       "project": {"name": "", "slug": "", "identifier": "", "version": "0.1.0", "author": "",
                                   "description": "", "license": "proprietary"}, "targets": [], "options": {},
                       "git": {"initialize": False, "initial_commit": False}}
@@ -202,10 +227,20 @@ class Wizard:
 
     def choose(self, row: dict) -> None:
         """Pin one selected version and open its common project fields."""
+        new_draft = "repository_parent" not in self.draft
+
+        def fetch():
+            options = self._blueprint_options(row["blueprint_id"], row["version"])
+            settings = self.studio.application.settings() if new_draft else {}
+            return options, settings
+
         def ready(result):
-            selected, self.palette_rows = result
+            (selected, self.palette_rows), settings = result
             if self.app.current != "New Project":
                 return
+            if new_draft:
+                self.draft["repository_parent"] = settings.get("repository_parent", "")
+                self.draft["project"]["author"] = settings.get("author", "")
             if (self.draft.get("blueprint_id"), self.draft.get("blueprint_version")) != (selected["blueprint_id"], selected["version"]):
                 self.draft["options"] = {}
                 self.draft["targets"] = list(selected["manifest"]["target_platforms"])
@@ -216,7 +251,7 @@ class Wizard:
             self.step = 1
             self.show()
 
-        self.app.work("Reading blueprint schema", lambda: self._blueprint_options(row["blueprint_id"], row["version"]), ready)
+        self.app.work("Reading blueprint schema", fetch, ready)
 
     def _blueprint_options(self, key: str, version: str | None) -> tuple[dict, list[dict]]:
         selected = self.studio.library.describe(key, version, latest=True)
@@ -231,9 +266,7 @@ class Wizard:
         form.columnconfigure(1, weight=1)
         self.fields = {}
         for row, key in enumerate((*PROJECT_FIELDS, "repository_parent")):
-            text = self.draft.get(key) if key == "repository_parent" else self.draft["project"][key]
-            if key == "repository_parent" and not text:
-                text = self.app.saved_settings.get("repository_parent", "")
+            text = self.draft[key] if key == "repository_parent" else self.draft["project"][key]
             value = tk.StringVar(form, value=text)
             self.fields[key] = value
             ttk.Label(form, text=LABELS[key]).grid(row=row, column=0, sticky="w", padx=(0, 15), pady=4)
@@ -244,9 +277,39 @@ class Wizard:
             item.grid(row=row, column=1, sticky="ew", pady=4)
             if key == "repository_parent":
                 ttk.Button(form, text="Browse…", command=lambda: self._browse_parent()).grid(row=row, column=2, padx=(5, 0))
+        self._bind_project_suggestions(form)
         self.field_error = ttk.Label(form, text="", wraplength=650)
         self.field_error.grid(row=len(self.fields), column=1, sticky="w", pady=4)
         ttk.Button(frame, text="Next", command=self._next_project).pack(anchor="e", pady=(8, 0))
+
+    def _bind_project_suggestions(self, form: ttk.Frame) -> None:
+        """Track manual edits independently and remove traces when the form closes."""
+        updating = False
+
+        def suggest(*_):
+            nonlocal updating
+            updating = True
+            try:
+                values = project_suggestions(self.fields["name"].get())
+                for key in self.automatic_fields:
+                    self.fields[key].set(values[key])
+            finally:
+                updating = False
+
+        def edited(key):
+            if not updating:
+                self.automatic_fields.discard(key)
+
+        traces = [(self.fields["name"], self.fields["name"].trace_add("write", suggest))]
+        for key in self.automatic_fields:
+            field = self.fields[key]
+            traces.append((field, field.trace_add("write", lambda *_, field_key=key: edited(field_key))))
+
+        def cleanup(_):
+            for field, token in traces:
+                field.trace_remove("write", token)
+
+        form.bind("<Destroy>", cleanup)
 
     def _browse_parent(self) -> None:
         selected = filedialog.askdirectory(parent=self.app.root, mustexist=True)
@@ -431,6 +494,7 @@ class Wizard:
             self.setup_file = None
             self.selected = selected
             self.draft = deepcopy(setup)
+            self.automatic_fields.clear()
             self.draft.update(blueprint_version=selected["version"], expected_digest=selected["digest"])
             self.step = 1
             self.show()
@@ -445,11 +509,23 @@ class Wizard:
         self.step = 4
         self.show()
         setup = deepcopy(self.plan["setup"])
+        preferences = {"repository_parent": setup["repository_parent"], "author": setup["project"]["author"]}
 
-        def complete(result):
+        def create(cancel, notify):
+            result = self.studio.generation.create(setup, allow_execute=True, cancel=cancel, notify=notify, reviewed=self.plan)
+            try:
+                self.studio.application.save_settings(preferences)
+            except (StudioError, OSError) as error:
+                return result, str(error)
+            return result, None
+
+        def complete(outcome):
+            result, settings_error = outcome
             self.result = result
             self.step = 5
             self.show()
+            if settings_error:
+                self.app.status.set(f"Project generated. Could not remember project defaults. {settings_error}")
 
         def failed(error):
             self.result = {"status": "blocked" if getattr(error, "code", 0) == 3 else "cancelled" if getattr(error, "code", 0) == 7 else "failed",
@@ -457,8 +533,7 @@ class Wizard:
             self.step = 5
             self.show()
 
-        self.app.start("Generating project", lambda cancel, notify: self.studio.generation.create(
-            setup, allow_execute=True, cancel=cancel, notify=notify, reviewed=self.plan), complete, failed)
+        self.app.start("Generating project", create, complete, failed)
 
     def running(self, frame: ttk.Frame) -> None:
         """Report that generation is running in the background."""
@@ -472,6 +547,7 @@ class Wizard:
         actions.pack(side="bottom", fill="x", pady=(8, 0))
         if ready:
             ttk.Button(actions, text="Open project folder", command=lambda: self.app.open_path(Path(self.result["destination"]))).pack(side="left", padx=(0, 7))
+            ttk.Button(actions, text="New Project", command=lambda: self.app.show("New Project")).pack(side="right")
         ttk.Button(actions, text="Copy CLI command", command=self.copy_command).pack(side="left", padx=(0, 7))
         ttk.Button(actions, text="Back to review", command=lambda: self._return_to_review()).pack(side="left")
         self.app.text(frame, self.result)

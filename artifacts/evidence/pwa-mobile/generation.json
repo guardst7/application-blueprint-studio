@@ -1,0 +1,37 @@
+{
+  "pwa-mobile-basic-zero": {
+    "destination": "C:\\Users\\seant\\AppData\\Local\\Temp\\abs-mobile-owner-b715377c8396448180ff5224327e7166-verified-live\\pwa-mobile-basic-zero",
+    "digest": "20a581932c12b7e85649118710b2d306970d61f95cb81bac99ff4f8492b221ed",
+    "verification": "passed"
+  },
+  "pwa-mobile-basic-single": {
+    "destination": "C:\\Users\\seant\\AppData\\Local\\Temp\\abs-mobile-owner-b715377c8396448180ff5224327e7166-verified-live\\pwa-mobile-basic-single",
+    "digest": "20a581932c12b7e85649118710b2d306970d61f95cb81bac99ff4f8492b221ed",
+    "verification": "passed"
+  },
+  "pwa-mobile-basic-multi": {
+    "destination": "C:\\Users\\seant\\AppData\\Local\\Temp\\abs-mobile-owner-b715377c8396448180ff5224327e7166-verified-live\\pwa-mobile-basic-multi",
+    "digest": "20a581932c12b7e85649118710b2d306970d61f95cb81bac99ff4f8492b221ed",
+    "verification": "passed"
+  },
+  "pwa-mobile-interactive-zero": {
+    "destination": "C:\\Users\\seant\\AppData\\Local\\Temp\\abs-mobile-owner-b715377c8396448180ff5224327e7166-verified-live\\pwa-mobile-interactive-zero",
+    "digest": "2a60fdd86aabae88a9494e165d7ebb72d87f9bc269d1f00571eeb86536f9b3a4",
+    "verification": "passed"
+  },
+  "pwa-mobile-interactive-single": {
+    "destination": "C:\\Users\\seant\\AppData\\Local\\Temp\\abs-mobile-owner-b715377c8396448180ff5224327e7166-verified-live\\pwa-mobile-interactive-single",
+    "digest": "2a60fdd86aabae88a9494e165d7ebb72d87f9bc269d1f00571eeb86536f9b3a4",
+    "verification": "passed"
+  },
+  "pwa-mobile-interactive-multi": {
+    "destination": "C:\\Users\\seant\\AppData\\Local\\Temp\\abs-mobile-owner-b715377c8396448180ff5224327e7166-verified-live\\pwa-mobile-interactive-multi",
+    "digest": "2a60fdd86aabae88a9494e165d7ebb72d87f9bc269d1f00571eeb86536f9b3a4",
+    "verification": "passed"
+  },
+  "pwa-interactive-workspace-zero": {
+    "destination": "C:\\Users\\seant\\AppData\\Local\\Temp\\abs-mobile-owner-b715377c8396448180ff5224327e7166-verified-live\\pwa-interactive-workspace-zero",
+    "digest": "c8002acb0777fbe61b5d2ba73aa79a661e691a703f62512f4de75082593d233d",
+    "verification": "passed"
+  }
+}

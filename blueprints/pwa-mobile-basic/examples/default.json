@@ -1,0 +1,24 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "pwa-mobile-basic",
+  "blueprint_version": "1.0.0",
+  "repository_parent": "__ABS_TEST_ROOT__",
+  "project": {
+    "name": "Pocket Records",
+    "slug": "pocket-records",
+    "identifier": "pocket_records",
+    "version": "1.0.0",
+    "author": "",
+    "description": "A compact mobile utility for recording and finding notes.",
+    "license": "MIT"
+  },
+  "targets": [
+    "windows",
+    "linux"
+  ],
+  "options": {},
+  "git": {
+    "initialize": false,
+    "initial_commit": false
+  }
+}

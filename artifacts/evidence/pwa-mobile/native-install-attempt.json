@@ -1,0 +1,285 @@
+{
+  "checks": [
+    {
+      "check": "basic zero palette and installability",
+      "details": {
+        "identity": "http://127.0.0.1:58369/pwa-mobile-basic-zero/?app=pwa-mobile-basic-zero",
+        "expected": "rgb(245, 242, 234)",
+        "background": "rgb(245, 242, 234)",
+        "roles": {
+          "background": "rgb(245, 242, 234)",
+          "surface": "rgb(255, 253, 247)",
+          "raised": "rgb(225, 235, 225)",
+          "border": "rgb(189, 201, 188)",
+          "text": "rgb(32, 52, 46)",
+          "muted": "rgb(82, 99, 90)",
+          "primary": "rgb(35, 86, 70)",
+          "on-primary": "rgb(255, 255, 255)",
+          "primary-hover": "rgb(25, 68, 56)",
+          "hover": "rgb(233, 241, 232)",
+          "selection": "rgb(225, 235, 225)",
+          "focus": "rgb(32, 52, 46)",
+          "signal": "rgb(35, 86, 70)",
+          "navigation": "rgb(255, 253, 247)",
+          "on-navigation": "rgb(32, 52, 46)",
+          "navigation-active": "rgb(225, 235, 225)",
+          "on-navigation-active": "rgb(32, 52, 46)"
+        }
+      }
+    },
+    {
+      "check": "basic single palette and installability",
+      "details": {
+        "identity": "http://127.0.0.1:58369/pwa-mobile-basic-single/?app=pwa-mobile-basic-single",
+        "expected": "rgb(16, 26, 24)",
+        "background": "rgb(16, 26, 24)",
+        "roles": {
+          "background": "rgb(16, 26, 24)",
+          "surface": "rgb(25, 37, 33)",
+          "raised": "rgb(36, 50, 44)",
+          "border": "rgb(50, 64, 57)",
+          "text": "rgb(240, 242, 233)",
+          "muted": "rgb(164, 181, 170)",
+          "primary": "rgb(184, 232, 201)",
+          "on-primary": "rgb(21, 39, 28)",
+          "primary-hover": "rgb(206, 243, 218)",
+          "hover": "rgb(39, 56, 46)",
+          "selection": "rgb(44, 73, 57)",
+          "focus": "rgb(240, 242, 233)",
+          "signal": "rgb(169, 216, 186)",
+          "navigation": "rgb(25, 37, 33)",
+          "on-navigation": "rgb(240, 242, 233)",
+          "navigation-active": "rgb(44, 73, 57)",
+          "on-navigation-active": "rgb(240, 242, 233)"
+        }
+      }
+    },
+    {
+      "check": "basic multi palette and installability",
+      "details": {
+        "identity": "http://127.0.0.1:58369/pwa-mobile-basic-multi/?app=pwa-mobile-basic-multi",
+        "expected": "rgb(247, 235, 228)",
+        "background": "rgb(16, 26, 24)",
+        "roles": {
+          "background": "rgb(247, 235, 228)",
+          "surface": "rgb(255, 249, 244)",
+          "raised": "rgb(255, 249, 244)",
+          "border": "rgb(223, 192, 177)",
+          "text": "rgb(56, 34, 28)",
+          "muted": "rgb(112, 75, 64)",
+          "primary": "rgb(152, 61, 44)",
+          "on-primary": "rgb(255, 249, 244)",
+          "primary-hover": "rgb(117, 48, 35)",
+          "hover": "rgb(255, 225, 209)",
+          "selection": "rgb(255, 225, 209)",
+          "focus": "rgb(56, 34, 28)",
+          "signal": "rgb(189, 101, 76)",
+          "navigation": "rgb(73, 40, 34)",
+          "on-navigation": "rgb(255, 225, 209)",
+          "navigation-active": "rgb(226, 128, 97)",
+          "on-navigation-active": "rgb(48, 25, 20)"
+        }
+      }
+    },
+    {
+      "check": "interactive zero palette and installability",
+      "details": {
+        "identity": "http://127.0.0.1:58369/pwa-mobile-interactive-zero/?app=pwa-mobile-interactive-zero",
+        "expected": "rgb(18, 23, 37)",
+        "background": "rgb(18, 23, 37)",
+        "roles": {
+          "background": "rgb(18, 23, 37)",
+          "surface": "rgb(27, 35, 55)",
+          "raised": "rgb(41, 54, 81)",
+          "border": "rgb(86, 101, 130)",
+          "text": "rgb(237, 242, 255)",
+          "muted": "rgb(173, 185, 211)",
+          "primary": "rgb(178, 216, 255)",
+          "on-primary": "rgb(23, 34, 58)",
+          "primary-hover": "rgb(212, 232, 255)",
+          "hover": "rgb(49, 61, 87)",
+          "selection": "rgb(41, 54, 81)",
+          "focus": "rgb(237, 242, 255)",
+          "signal": "rgb(172, 217, 255)",
+          "navigation": "rgb(22, 30, 48)",
+          "on-navigation": "rgb(237, 242, 255)",
+          "navigation-active": "rgb(41, 54, 81)",
+          "on-navigation-active": "rgb(237, 242, 255)"
+        }
+      }
+    },
+    {
+      "check": "interactive single palette and installability",
+      "details": {
+        "identity": "http://127.0.0.1:58369/pwa-mobile-interactive-single/?app=pwa-mobile-interactive-single",
+        "expected": "rgb(16, 26, 24)",
+        "background": "rgb(16, 26, 24)",
+        "roles": {
+          "background": "rgb(16, 26, 24)",
+          "surface": "rgb(25, 37, 33)",
+          "raised": "rgb(36, 50, 44)",
+          "border": "rgb(50, 64, 57)",
+          "text": "rgb(240, 242, 233)",
+          "muted": "rgb(164, 181, 170)",
+          "primary": "rgb(184, 232, 201)",
+          "on-primary": "rgb(21, 39, 28)",
+          "primary-hover": "rgb(206, 243, 218)",
+          "hover": "rgb(39, 56, 46)",
+          "selection": "rgb(44, 73, 57)",
+          "focus": "rgb(240, 242, 233)",
+          "signal": "rgb(169, 216, 186)",
+          "navigation": "rgb(25, 37, 33)",
+          "on-navigation": "rgb(240, 242, 233)",
+          "navigation-active": "rgb(44, 73, 57)",
+          "on-navigation-active": "rgb(240, 242, 233)"
+        }
+      }
+    },
+    {
+      "check": "interactive multi palette and installability",
+      "details": {
+        "identity": "http://127.0.0.1:58369/tools/pwa-mobile-interactive-multi/?app=pwa-mobile-interactive-multi",
+        "expected": "rgb(247, 235, 228)",
+        "background": "rgb(16, 26, 24)",
+        "roles": {
+          "background": "rgb(247, 235, 228)",
+          "surface": "rgb(255, 249, 244)",
+          "raised": "rgb(255, 249, 244)",
+          "border": "rgb(223, 192, 177)",
+          "text": "rgb(56, 34, 28)",
+          "muted": "rgb(112, 75, 64)",
+          "primary": "rgb(152, 61, 44)",
+          "on-primary": "rgb(255, 249, 244)",
+          "primary-hover": "rgb(117, 48, 35)",
+          "hover": "rgb(255, 225, 209)",
+          "selection": "rgb(255, 225, 209)",
+          "focus": "rgb(56, 34, 28)",
+          "signal": "rgb(152, 61, 44)",
+          "navigation": "rgb(73, 40, 34)",
+          "on-navigation": "rgb(255, 225, 209)",
+          "navigation-active": "rgb(226, 128, 97)",
+          "on-navigation-active": "rgb(48, 25, 20)"
+        }
+      }
+    },
+    {
+      "check": "Basic CRUD, filter, reload, export, invalid import and restore"
+    },
+    {
+      "check": "Interactive tool switching, keyboard slider, curve and grid results, chart, snapshot, reload, invalid import and restore",
+      "details": {
+        "signal": "rgb(169, 216, 186)"
+      }
+    },
+    {
+      "check": "Basic 320 × 640",
+      "details": {
+        "width": 320,
+        "scroll": 320,
+        "clipped": []
+      }
+    },
+    {
+      "check": "Interactive 320 × 640",
+      "details": {
+        "width": 320,
+        "scroll": 320,
+        "clipped": []
+      }
+    },
+    {
+      "check": "Basic 390 × 844",
+      "details": {
+        "width": 390,
+        "scroll": 390,
+        "clipped": []
+      }
+    },
+    {
+      "check": "Interactive 390 × 844",
+      "details": {
+        "width": 390,
+        "scroll": 390,
+        "clipped": []
+      }
+    },
+    {
+      "check": "Basic 844 × 390",
+      "details": {
+        "width": 844,
+        "scroll": 844,
+        "clipped": []
+      }
+    },
+    {
+      "check": "Interactive 844 × 390",
+      "details": {
+        "width": 844,
+        "scroll": 844,
+        "clipped": []
+      }
+    },
+    {
+      "check": "Basic 768 × 1024",
+      "details": {
+        "width": 768,
+        "scroll": 768,
+        "clipped": []
+      }
+    },
+    {
+      "check": "Interactive 768 × 1024",
+      "details": {
+        "width": 768,
+        "scroll": 768,
+        "clipped": []
+      }
+    },
+    {
+      "check": "Basic 1440 × 900",
+      "details": {
+        "width": 1440,
+        "scroll": 1440,
+        "clipped": []
+      }
+    },
+    {
+      "check": "Interactive 1440 × 900",
+      "details": {
+        "width": 1440,
+        "scroll": 1440,
+        "clipped": []
+      }
+    },
+    {
+      "check": "Actual origin-root manifest and worker registration",
+      "details": {
+        "rootId": "http://127.0.0.1:58369/?app=pwa-mobile-basic-zero"
+      }
+    },
+    {
+      "check": "Controlled update and sibling cache ownership",
+      "details": {
+        "manifestId": "http://127.0.0.1:58369/pwa-mobile-basic-multi/?app=pwa-mobile-basic-multi",
+        "keys": [
+          "abs-pwa-cache:[\"pwa-mobile-basic-zero\",\"http://127.0.0.1:58369/pwa-mobile-basic-zero/\"]:9b723e500a0945fe38ded9cc81ffc8b1ffba25ddfb6eb4cd6b3a98c19b18c57d",
+          "abs-pwa-cache:[\"pwa-mobile-basic-single\",\"http://127.0.0.1:58369/pwa-mobile-basic-single/\"]:b94e4c126afcfc8ab9cd8d808b06076169e3c4aa281f88a0a74597976c062cdc",
+          "abs-pwa-cache:[\"pwa-mobile-interactive-zero\",\"http://127.0.0.1:58369/pwa-mobile-interactive-zero/\"]:f29212fd658342a921b1c9388790461b6ed3df095d96a4ccfc40009a9c342f0b",
+          "abs-pwa-cache:[\"pwa-mobile-interactive-single\",\"http://127.0.0.1:58369/pwa-mobile-interactive-single/\"]:510c91d26f9cd989e1698dab364163bae6d9317dafab166a29fafc0161411124",
+          "abs-pwa-cache:[\"pwa-mobile-interactive-multi\",\"http://127.0.0.1:58369/tools/pwa-mobile-interactive-multi/\"]:01fc9ef7c638344b1f5f7d165ff354c533c80608e607e70500a6dc2d40d59854",
+          "abs-pwa-cache:[\"pwa-mobile-basic-zero\",\"http://127.0.0.1:58369/\"]:88448eb753379bb432a790ae2b711f26e7f6ef8dc3c1071a9021388c667c051e",
+          "abs-pwa-cache:[\"pwa-mobile-basic-multi\",\"http://127.0.0.1:58369/pwa-mobile-basic-multi/\"]:55d524094c97f211da1ecea247218a6d44fc3e93edd55a5838448d8a9ff985f8"
+        ]
+      }
+    },
+    {
+      "check": "Server-off cold reopen with both sibling palettes and data"
+    }
+  ],
+  "errors": [
+    "Native install /pwa-mobile-basic-multi/: No native Install button in the disposable browser. Related visible controls: .",
+    "Native install /tools/pwa-mobile-interactive-multi/: No native Install button in the disposable browser. Related visible controls: ."
+  ],
+  "browser": "Chrome/159.0.8154.113",
+  "browserEvents": []
+}

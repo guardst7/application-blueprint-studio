@@ -1,0 +1,98 @@
+{
+  "prior_versions_preserved": 11,
+  "prior_rows_preserved": true,
+  "application_db_bytes_preserved": true,
+  "backup": "C:\\Users\\seant\\AppData\\Local\\Temp\\abs-mobile-owner-b715377c8396448180ff5224327e7166\\blueprints-before-mobile.db",
+  "database_checks": {
+    "blueprints": {
+      "database": "blueprints",
+      "schema_version": 4,
+      "path": "C:\\Repos\\application-blueprint-studio\\db\\blueprints.db"
+    },
+    "application": {
+      "database": "application",
+      "schema_version": 1,
+      "path": "C:\\Repos\\application-blueprint-studio\\db\\application.db"
+    }
+  },
+  "installed": {
+    "pwa-mobile-basic": {
+      "version": "1.0.0",
+      "digest": "20a581932c12b7e85649118710b2d306970d61f95cb81bac99ff4f8492b221ed",
+      "entries": 42,
+      "zip_sha256": "3aeb3b37d640591b526c0f0e7b3bcb17d167536f54bb07af85d8c3f3780a2369",
+      "metadata": {
+        "blueprint_id": "pwa-mobile-basic",
+        "name": "PWA – Basic Mobile",
+        "description": "A compact mobile utility for recording and finding notes.",
+        "category": "Web/PWA App",
+        "generation_instructions": "Select the latest available blueprint version unless a specific version is requested. Supply standard project metadata. Choose a stable slug for the application identity. Palette selection is optional. Review and authorize the Node.js generation check, then follow the generated README to build and run the app on localhost.",
+        "prerequisites": "Development and ABS generation require Node.js 22+ on PATH on the Windows or Linux host. No npm install is required. Runtime requires a modern browser with JavaScript modules including JSON module imports, dialogs and localStorage. Service workers and installation require browser support and HTTPS or localhost. Consult the verification report for tested browsers and hosts.",
+        "technologies": [
+          "CSS",
+          "HTML",
+          "JavaScript",
+          "localStorage",
+          "Node.js",
+          "Service Workers",
+          "Web App Manifest"
+        ],
+        "platforms": [
+          "Linux",
+          "Web Browser",
+          "Windows"
+        ],
+        "keywords": [
+          "json-backup",
+          "local storage",
+          "offline",
+          "PWA",
+          "records",
+          "responsive",
+          "search",
+          "static hosting",
+          "touch"
+        ]
+      }
+    },
+    "pwa-mobile-interactive": {
+      "version": "1.0.0",
+      "digest": "2a60fdd86aabae88a9494e165d7ebb72d87f9bc269d1f00571eeb86536f9b3a4",
+      "entries": 44,
+      "zip_sha256": "249894567aca92b345d065b22782175e51315a8f21aeec7094d2a30a07dbc777",
+      "metadata": {
+        "blueprint_id": "pwa-mobile-interactive",
+        "name": "PWA – Interactive Mobile",
+        "description": "A mobile toolbench with interactive visualizations and session history.",
+        "category": "Web/PWA App",
+        "generation_instructions": "Select the latest available blueprint version unless a specific version is requested. Supply standard project metadata. Choose a stable slug for the application identity. Palette selection is optional. Review and authorize the Node.js generation check, then follow the generated README to build and run the app on localhost.",
+        "prerequisites": "Development and ABS generation require Node.js 22+ on PATH on the Windows or Linux host. No npm install is required. Runtime requires a modern browser with JavaScript modules including JSON module imports, dialogs and localStorage. Service workers and installation require browser support and HTTPS or localhost. Consult the verification report for tested browsers and hosts.",
+        "technologies": [
+          "CSS",
+          "HTML",
+          "JavaScript",
+          "localStorage",
+          "Node.js",
+          "Service Workers",
+          "Web App Manifest"
+        ],
+        "platforms": [
+          "Linux",
+          "Web Browser",
+          "Windows"
+        ],
+        "keywords": [
+          "local storage",
+          "offline",
+          "PWA",
+          "responsive",
+          "session-history",
+          "static hosting",
+          "tools",
+          "touch",
+          "visualization"
+        ]
+      }
+    }
+  }
+}

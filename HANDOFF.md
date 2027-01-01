@@ -1,5 +1,15 @@
 # Handoff
 
+## Mobile PWA starters
+
+The checkout library includes **PWA – Basic Mobile** and **PWA – Interactive Mobile**, both at 1.0.0. Select either in **New Project**. The generated README gives launcher, build, and test commands. The static runtime uses its own assets and the ABS palette snapshot created at generation.
+
+Native Windows installation and relaunch passed for Pocket Records and Shape Lab in Brave 159.1.101.68. Both reopened from separate Start Menu shortcuts with the test server stopped and retained their data and palettes. Updating Pocket Records preserved its installed identity and left Shape Lab running with its original release. The dedicated test profile and its two shortcuts remain available.
+
+- [Basic Mobile ZIP](artifacts/blueprints/pwa-mobile-basic-1.0.0.zip)
+- [Interactive Mobile ZIP](artifacts/blueprints/pwa-mobile-interactive-1.0.0.zip)
+- [Verification and remaining platform limits](artifacts/evidence/pwa-mobile/VERIFICATION.md)
+
 ## Windows repository file access
 
 Three older blueprint ZIPs had a private Windows ACL from the export workspace. Their files now inherit permissions from `artifacts/blueprints`, and new Windows exports inherit from their destination. As `seant`, all 83 present files were readable and `git add -A` staged all 84 changed paths in temporary Git storage. The real index was preserved. See the [verification record](TASK.md#windows-repository-file-access).

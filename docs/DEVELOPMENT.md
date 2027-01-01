@@ -64,3 +64,14 @@ Version-one form schemas allow closed object groups, scalar fields and arrays of
 Build the first archive with `python scripts/build_blueprint.py --output PATH_TO_NEW_ZIP`. Review and validate before import. Transfer exact-version evidence using `blueprint evidence-export` and explicit `blueprint evidence-import` on the owner library. Importing a native report is an owner attestation. Plan commands and checksums identify the exact reviewed package.
 
 To build an importable folder from the Tkinter reference, run `python scripts/build_blueprint.py --format directory --output PATH_TO_NEW_FOLDER`. Select that output with **Import folder**. The source at `blueprints/python-tkinter` needs this build step to produce `templates/`. Select ZIP when package identity must match across hosts. Directory formats store the modes available on the host, which can change the digest even when all paths and file bytes match. To import a changed blueprint alongside the installed version, update the version in `blueprint.json` before building.
+
+## Mobile PWA blueprints
+
+The mobile starters use the declarative PWA package and palette contracts. Basic Mobile demonstrates a compact records utility with persistent bottom navigation. Interactive Mobile demonstrates a visual tool bench with grouped navigation and independent tool state. See [Mobile PWA design notes](blueprint-development/MOBILE-PWA-DESIGN.md) for the reference review and implementation details.
+
+```powershell
+python scripts/build_pwa_blueprint.py --blueprint pwa-mobile-basic --output PATH_TO_NEW_BASIC_ZIP
+python scripts/build_pwa_blueprint.py --blueprint pwa-mobile-interactive --output PATH_TO_NEW_INTERACTIVE_ZIP
+```
+
+Import the archives using the ordinary Library import or `blueprint import --source PATH`. Generate using **New Project** or `project create`. Each generated README describes the Node.js 22+ build and Windows and Linux launchers. The generated browser runtime uses local assets and the palette snapshot created by ABS.

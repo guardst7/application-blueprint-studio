@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color">
+  <meta name="description" content="{{ project.description | html_text }}">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'">
+  <title>{{ project.name | html_text }}</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-192.png">
+  <link rel="stylesheet" href="./base.css">
+  <link rel="stylesheet" href="./layout.css">
+  <script type="module" src="./application.mjs"></script>
+</head>
+<body>
+  <header><div class="masthead"><strong>{{ project.name | html_text }}</strong><button id="install" type="button">Install app</button></div></header>
+  <main>
+    <div class="intro"><h1>Explore and measure</h1><p class="muted">Adjust inputs, inspect the result, and save snapshots to your session.</p></div>
+    <div class="workspace">
+      <section class="card workbench" aria-label="Tool bench">
+        <nav class="tool-navigation" aria-label="Tool bench views">
+          <div class="groups" aria-label="View groups">
+            <button type="button" data-group="tools" aria-pressed="true">Tools</button>
+            <button type="button" data-group="session" aria-pressed="false">Session</button>
+          </div>
+          <div class="views">
+            <div data-view-group="tools"><button type="button" data-view="curve" aria-pressed="true">Curve plot</button><button type="button" data-view="grid" aria-pressed="false">Area grid</button></div>
+            <div data-view-group="session"><button type="button" data-view="history" aria-pressed="false">History</button><button type="button" data-view="settings" aria-pressed="false">Settings</button></div>
+          </div>
+        </nav>
+        <section id="tool" aria-labelledby="tool-heading">
+          <div class="stage">
+            <div class="stage-heading"><h2 id="tool-heading">Curve plot</h2><output id="result" aria-live="polite"></output></div>
+            <svg id="chart" viewBox="0 0 360 180" role="img" aria-labelledby="chart-title"><title id="chart-title"></title></svg>
+          </div>
+          <div id="tool-controls" class="controls"></div>
+        </section>
+        <section id="history" class="panel-content stack" aria-labelledby="history-heading" hidden>
+          <h2 id="history-heading">Session history</h2>
+          <p id="history-empty" class="muted">Save a snapshot from either tool to start a session history.</p>
+          <ol id="history-list" class="stack"></ol>
+          <div class="transfer stack">
+            <h3>Transfer session</h3>
+            <div class="actions"><button id="export" type="button">Export session</button></div>
+            <label>Import session JSON<input id="import" type="file" accept="application/json,.json"></label>
+            <p id="backup-status" role="status" class="notice"></p>
+          </div>
+        </section>
+        <section id="settings" class="panel-content settings-grid" aria-label="Settings" hidden>
+          
+  <article class="card stack" aria-labelledby="appearance-heading">
+    <h2 id="appearance-heading">Preferences</h2>
+    <label class="inline"><input id="show-guides" type="checkbox"> Show chart guides</label>
+    <label id="palette-picker" hidden>Color palette <select id="palette"></select></label>
+    <p class="muted">Current palette <strong id="current-theme"></strong></p>
+    <p id="preferences-status" class="notice" role="status"></p>
+  </article>
+  <article class="card stack" aria-labelledby="about-heading">
+    <h2 id="about-heading">About and offline access</h2>
+    <p>{{ project.description | html_text }}</p>
+    <p class="muted">Version <span id="project-version"></span></p>
+    <p id="offline" class="notice" role="status">Checking offline access</p>
+    <div id="update-notice" class="actions" hidden><span>An update is ready.</span><button id="update" type="button">Review update</button></div>
+  </article>
+        </section>
+        <p id="status" class="notice" role="status"></p>
+      </section>
+      <aside class="support" aria-label="Session summary">
+        <section class="card stack"><h2>Current reading</h2><p id="summary"></p><p id="explanation" class="muted"></p>
+          <div><button id="snapshot" class="primary" type="button">Save snapshot</button></div>
+        </section>
+        <section class="card stack"><h2>Session</h2><p id="history-count"></p><div><button id="review" type="button">Review history</button></div></section>
+      </aside>
+    </div>
+  </main>
+
+  <dialog id="install-help" aria-labelledby="install-heading">
+    <form method="dialog" class="stack"><h2 id="install-heading">Install this app</h2>
+      <p>Open the browser menu and choose Install app or Add to Home Screen. On iPhone or iPad, use Safari’s Share menu.</p>
+      <div><button>Close</button></div>
+    </form>
+  </dialog>
+  <dialog id="update-confirm" aria-labelledby="update-heading">
+    <form method="dialog" class="stack"><h2 id="update-heading">Apply the update?</h2>
+      <p>The app will reload after activation. Saved data and preferences will be available.</p>
+      <div class="actions"><button value="cancel" autofocus>Cancel</button><button class="primary" value="update">Apply update</button></div>
+    </form>
+  </dialog>
+  <dialog id="restore-confirm" aria-labelledby="restore-heading">
+    <form method="dialog" class="stack"><h2 id="restore-heading">Replace local data?</h2>
+      <p id="restore-detail"></p><div class="actions"><button value="cancel" autofocus>Cancel</button><button class="primary" value="restore">Replace data</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

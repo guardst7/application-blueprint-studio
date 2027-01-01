@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color">
+  <meta name="description" content="{{ project.description | html_text }}">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; object-src 'none'; base-uri 'none'; style-src 'self' 'unsafe-inline'">
+  <title>{{ project.name | html_text }}</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/app-192.png">
+  <link rel="apple-touch-icon" href="./icons/app-192.png">
+  <link rel="stylesheet" href="./base.css">
+  <link rel="stylesheet" href="./layout.css">
+  <script type="module" src="./application.mjs"></script>
+</head>
+<body>
+  <header><div class="masthead"><strong>{{ project.name | html_text }}</strong><button id="install" type="button">Install app</button></div></header>
+  <main id="main">
+    <section id="home" class="stack" aria-labelledby="home-heading">
+      <div class="heading"><h1 id="home-heading" tabindex="-1">Your overview</h1><button class="primary" data-new type="button">New record</button></div>
+      <div class="summary">
+        <article class="card metric"><h2>Records</h2><strong id="total">0</strong></article>
+        <article class="card metric"><h2>Completed</h2><strong id="completed">0</strong></article>
+      </div>
+      <article class="card stack"><h2>Recently edited</h2><ul id="recent" class="entries"></ul><p id="recent-empty" class="muted">Create a record to get started.</p></article>
+    </section>
+    <section id="records" class="stack" aria-labelledby="records-heading" hidden>
+      <div class="heading"><h1 id="records-heading" tabindex="-1">Records</h1><button class="primary" data-new type="button">New record</button></div>
+      <div class="card filters"><label>Search <input id="search" type="search" placeholder="Title or notes"></label>
+        <label>Status <select id="filter"><option value="all">All records</option><option value="open">Open</option><option value="done">Complete</option></select></label></div>
+      <p id="record-count" class="muted" role="status"></p>
+      <ul id="list" class="entries"></ul>
+    </section>
+    <section id="settings" class="stack" aria-labelledby="settings-heading" hidden>
+      <h1 id="settings-heading" tabindex="-1">Settings</h1>
+      <div class="settings-grid">
+        
+  <article class="card stack" aria-labelledby="appearance-heading">
+    <h2 id="appearance-heading">Preferences</h2>
+    <label class="inline"><input id="show-complete" type="checkbox"> Show completed records on Home</label>
+    <label id="palette-picker" hidden>Color palette <select id="palette"></select></label>
+    <p class="muted">Current palette <strong id="current-theme"></strong></p>
+    <p id="preferences-status" class="notice" role="status"></p>
+  </article>
+  <article class="card stack" aria-labelledby="about-heading">
+    <h2 id="about-heading">About and offline access</h2>
+    <p>{{ project.description | html_text }}</p>
+    <p class="muted">Version <span id="project-version"></span></p>
+    <p id="offline" class="notice" role="status">Checking offline access</p>
+    <div id="update-notice" class="actions" hidden><span>An update is ready.</span><button id="update" type="button">Review update</button></div>
+  </article>
+        <article class="card stack"><h2>Backup and restore</h2><p class="muted">Export records as JSON. Restoring replaces the current records.</p>
+          <div><button id="export" type="button">Export backup</button></div>
+          <label>Restore from JSON<input id="import" type="file" accept="application/json,.json"></label><p id="backup-status" class="notice" role="status"></p>
+        </article>
+      </div>
+    </section>
+    <p id="status" class="notice" role="status"></p>
+  </main>
+  <nav class="navigation" aria-label="Main">
+    <a href="#home" aria-current="page">Home</a><a href="#records">Records</a><a href="#settings">Settings</a>
+  </nav>
+  <dialog id="editor" aria-labelledby="editor-heading">
+    <form id="record-form" class="stack">
+      <h2 id="editor-heading">New record</h2>
+      <label>Title <input name="title" maxlength="100" required autofocus></label>
+      <label>Notes <textarea name="notes" rows="4" maxlength="1000"></textarea></label>
+      <label class="inline"><input name="done" type="checkbox"> Complete</label>
+      <p id="editor-error" class="notice" role="alert"></p>
+      <div class="actions"><button type="button" data-close="editor">Cancel</button><button class="primary" type="submit">Save record</button></div>
+    </form>
+  </dialog>
+  <dialog id="detail" aria-labelledby="detail-heading"><div class="stack">
+    <h2 id="detail-heading"></h2><p id="detail-status" class="muted"></p><p id="detail-notes"></p>
+    <div class="actions"><button type="button" data-close="detail" autofocus>Close</button><button id="edit" type="button">Edit</button><button id="remove" type="button">Delete</button></div>
+  </div></dialog>
+  <dialog id="delete-confirm" aria-labelledby="delete-confirm-heading"><form method="dialog" class="stack"><h2 id="delete-confirm-heading">Delete this record?</h2><p id="delete-detail"></p><p id="delete-error" class="notice" role="alert"></p><div class="actions"><button value="cancel" autofocus>Cancel</button><button class="primary" id="confirm-delete" value="delete">Delete record</button></div></form></dialog>
+
+  <dialog id="install-help" aria-labelledby="install-heading">
+    <form method="dialog" class="stack"><h2 id="install-heading">Install this app</h2>
+      <p>Open the browser menu and choose Install app or Add to Home Screen. On iPhone or iPad, use Safari’s Share menu.</p>
+      <div><button>Close</button></div>
+    </form>
+  </dialog>
+  <dialog id="update-confirm" aria-labelledby="update-heading">
+    <form method="dialog" class="stack"><h2 id="update-heading">Apply the update?</h2>
+      <p>The app will reload after activation. Saved data and preferences will be available.</p>
+      <div class="actions"><button value="cancel" autofocus>Cancel</button><button class="primary" value="update">Apply update</button></div>
+    </form>
+  </dialog>
+  <dialog id="restore-confirm" aria-labelledby="restore-heading">
+    <form method="dialog" class="stack"><h2 id="restore-heading">Replace local data?</h2>
+      <p id="restore-detail"></p><div class="actions"><button value="cancel" autofocus>Cancel</button><button class="primary" value="restore">Replace data</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

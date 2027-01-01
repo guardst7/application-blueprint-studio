@@ -1,0 +1,51 @@
+{
+  "stage": "seed",
+  "origin": "http://127.0.0.1:64724",
+  "serverOnline": true,
+  "apps": [
+    {
+      "appId": "http://127.0.0.1:64724/pwa-mobile-basic-multi/?app=pwa-mobile-basic-multi",
+      "targetId": "78D06E0CA493BBA4521DEDDD9FBD84F8",
+      "verifiedData": "Native shortcut record",
+      "title": "Pocket Records",
+      "standalone": true,
+      "currentPalette": "forest-mint-dark",
+      "background": "rgb(16, 26, 24)",
+      "offlineStatus": "Ready offline",
+      "registrations": [
+        "http://127.0.0.1:64724/pwa-mobile-basic-multi/",
+        "http://127.0.0.1:64724/tools/pwa-mobile-interactive-multi/"
+      ],
+      "caches": [
+        "abs-pwa-cache:[\"pwa-mobile-basic-multi\",\"http://127.0.0.1:64724/pwa-mobile-basic-multi/\"]:431f47def463bb9aa637fa93d44f8ddadf23f6ebd0a6249e1a2f4e1fae03d0c7",
+        "abs-pwa-cache:[\"pwa-mobile-interactive-multi\",\"http://127.0.0.1:64724/tools/pwa-mobile-interactive-multi/\"]:01fc9ef7c638344b1f5f7d165ff354c533c80608e607e70500a6dc2d40d59854"
+      ],
+      "href": "http://127.0.0.1:64724/pwa-mobile-basic-multi/#settings",
+      "loaded": 1798775420591.8,
+      "controller": null,
+      "update": null
+    },
+    {
+      "appId": "http://127.0.0.1:64724/tools/pwa-mobile-interactive-multi/?app=pwa-mobile-interactive-multi",
+      "targetId": "4C6B7912F14870CBF5E31ED59164844F",
+      "verifiedData": "Area grid history snapshot, 20 square units",
+      "title": "Shape Lab",
+      "standalone": true,
+      "currentPalette": "warm-coral-light",
+      "background": "rgb(247, 235, 228)",
+      "offlineStatus": "Ready offline",
+      "registrations": [
+        "http://127.0.0.1:64724/pwa-mobile-basic-multi/",
+        "http://127.0.0.1:64724/tools/pwa-mobile-interactive-multi/"
+      ],
+      "caches": [
+        "abs-pwa-cache:[\"pwa-mobile-basic-multi\",\"http://127.0.0.1:64724/pwa-mobile-basic-multi/\"]:431f47def463bb9aa637fa93d44f8ddadf23f6ebd0a6249e1a2f4e1fae03d0c7",
+        "abs-pwa-cache:[\"pwa-mobile-interactive-multi\",\"http://127.0.0.1:64724/tools/pwa-mobile-interactive-multi/\"]:01fc9ef7c638344b1f5f7d165ff354c533c80608e607e70500a6dc2d40d59854"
+      ],
+      "href": "http://127.0.0.1:64724/tools/pwa-mobile-interactive-multi/",
+      "loaded": 1798775760991.1,
+      "controller": null,
+      "update": null
+    }
+  ]
+}

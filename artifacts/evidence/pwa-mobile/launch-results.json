@@ -1,0 +1,30 @@
+[
+  {
+    "mode": "basic",
+    "launcher": "Windows batch",
+    "url": "http://127.0.0.1:61242/checks/mobile/",
+    "manifest": "/checks/mobile/?app=pwa-mobile-basic-zero",
+    "http": 200
+  },
+  {
+    "mode": "basic",
+    "launcher": "Git Bash on Windows",
+    "url": "http://127.0.0.1:61246/checks/mobile/",
+    "manifest": "/checks/mobile/?app=pwa-mobile-basic-zero",
+    "http": 200
+  },
+  {
+    "mode": "interactive",
+    "launcher": "Windows batch",
+    "url": "http://127.0.0.1:61250/checks/mobile/",
+    "manifest": "/checks/mobile/?app=pwa-mobile-interactive-zero",
+    "http": 200
+  },
+  {
+    "mode": "interactive",
+    "launcher": "Git Bash on Windows",
+    "url": "http://127.0.0.1:61255/checks/mobile/",
+    "manifest": "/checks/mobile/?app=pwa-mobile-interactive-zero",
+    "http": 200
+  }
+]

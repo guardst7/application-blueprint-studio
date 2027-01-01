@@ -1,4 +1,4 @@
-"""Assemble the PWA workspace into a deterministic ABS package."""
+"""Assemble an ABS PWA authoring tree into a deterministic package."""
 
 import argparse
 import json
@@ -10,13 +10,13 @@ from build_blueprint import license_template
 SOURCE = Path(__file__).resolve().parents[1] / "blueprints" / "pwa-interactive-workspace"
 
 
-def entries() -> list[Entry]:
+def entries(source: Path = SOURCE) -> list[Entry]:
     """Preserve binary icons and normalize portable text and launcher modes."""
     result = []
-    for path in sorted(SOURCE.rglob("*")):
+    for path in sorted(source.rglob("*")):
         if not path.is_file():
             continue
-        relative = path.relative_to(SOURCE).as_posix()
+        relative = path.relative_to(source).as_posix()
         if path.suffix == ".png":
             data = path.read_bytes()
         else:
@@ -34,8 +34,13 @@ def main() -> None:
     """Publish a ZIP and verify the portable package survives the import reader."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--blueprint",
+        choices=("pwa-interactive-workspace", "pwa-mobile-basic", "pwa-mobile-interactive"),
+        default=SOURCE.name,
+    )
     args = parser.parse_args()
-    package = validate_entries(entries())
+    package = validate_entries(entries(SOURCE.with_name(args.blueprint)))
     result = export_package(package, args.output, "zip")
     if load_package(args.output).digest != package.digest:
         raise RuntimeError("Published ZIP did not preserve the package digest.")

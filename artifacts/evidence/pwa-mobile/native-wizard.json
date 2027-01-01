@@ -1,0 +1,12 @@
+[
+  {
+    "id": "pwa-mobile-basic",
+    "version": "1.0.0",
+    "digest": "20a581932c12b7e85649118710b2d306970d61f95cb81bac99ff4f8492b221ed"
+  },
+  {
+    "id": "pwa-mobile-interactive",
+    "version": "1.0.0",
+    "digest": "2a60fdd86aabae88a9494e165d7ebb72d87f9bc269d1f00571eeb86536f9b3a4"
+  }
+]

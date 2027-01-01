@@ -1,0 +1,25 @@
+﻿{
+    "Stage":  "offline",
+    "Brave":  "159.1.101.68",
+    "WindowsRelease":  "26H2",
+    "WindowsBuild":  "26300",
+    "AppDocumentsBeforeLaunch":  0,
+    "Shortcuts":  [
+                      {
+                          "Name":  "Pocket Records",
+                          "Path":  "C:\\Users\\seant\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Brave Apps\\Pocket Records.lnk",
+                          "Target":  "C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\chrome_proxy.exe",
+                          "Arguments":  " --user-data-dir=\"C:\\Users\\seant\\AppData\\Local\\Temp\\abs-native-pwa-6afdf616dbc14c129ca01b148716e8fa\" --profile-directory=Default --app-id=ajcalpbnepjidinokpdljpkemcajdnhi",
+                          "Icon":  "C:\\Users\\seant\\AppData\\Local\\Temp\\abs-native-pwa-6afdf616dbc14c129ca01b148716e8fa\\Default\\Web Applications\\_crx_ajcalpbnepjidinokpdljpkemcajdnhi\\Pocket Records.ico",
+                          "IconSha256":  "B52472A28EF2E5676D95139B7389338A89A01AE6C520E95105A4078998B3DB5B"
+                      },
+                      {
+                          "Name":  "Shape Lab",
+                          "Path":  "C:\\Users\\seant\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Brave Apps\\Shape Lab.lnk",
+                          "Target":  "C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\chrome_proxy.exe",
+                          "Arguments":  " --user-data-dir=\"C:\\Users\\seant\\AppData\\Local\\Temp\\abs-native-pwa-6afdf616dbc14c129ca01b148716e8fa\" --profile-directory=Default --app-id=bijnpafiofnckigempfkfphonleefiba",
+                          "Icon":  "C:\\Users\\seant\\AppData\\Local\\Temp\\abs-native-pwa-6afdf616dbc14c129ca01b148716e8fa\\Default\\Web Applications\\_crx_bijnpafiofnckigempfkfphonleefiba\\Shape Lab.ico",
+                          "IconSha256":  "C779EC7F28D1941F02A59464A2E42B1E7FF8C282E4BE42FE92A8DF7CB61FE183"
+                      }
+                  ]
+}

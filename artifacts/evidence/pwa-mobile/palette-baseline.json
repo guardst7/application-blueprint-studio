@@ -1,0 +1,8 @@
+{
+  "source": "C:\\Users\\seant\\AppData\\Local\\Temp\\abs-mobile-owner-b715377c8396448180ff5224327e7166\\blueprints-before-mobile.db",
+  "digest": "6f2c87bcdc6386a6e676438139ed983353e7ab72ef6b7702e2df11ac00d03a97",
+  "generation": "passed",
+  "smoke_exit": 0,
+  "stdout": "{\"status\": \"passed\", \"app\": \"python-tkinter zero\", \"platform\": \"win32\", \"python\": \"3.13.3\", \"tk\": \"8.6.15\", \"sqlite\": \"3.49.1\", \"pages\": [\"Home\", \"Data\", \"Settings\", \"Diagnostics\", \"About\"], \"record_id\": \"deb0ccb8061440cab3436fdc5e43c518\", \"checks\": [\"navigation\", \"keyboard and focus\", \"search and empty states\", \"form validation and CRUD\", \"confirmation and cancellation\", \"minimum window size\", \"palette selection and persistence\", \"no optional page or database\"]}\n",
+  "stderr": ""
+}

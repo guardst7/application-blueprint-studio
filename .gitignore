@@ -12,4 +12,6 @@ __pycache__/
 /db/.*.maintenance
 /db/.job-*
 build/
+!/blueprints/pwa-mobile-basic/templates/build/
+!/blueprints/pwa-mobile-interactive/templates/build/
 dist/

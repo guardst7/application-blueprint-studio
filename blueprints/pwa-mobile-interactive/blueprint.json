@@ -1,0 +1,125 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "pwa-mobile-interactive",
+  "version": "1.0.0",
+  "palette": {
+    "output": "app/palette-bundle.json",
+    "required_roles": [
+      "background",
+      "surface",
+      "text",
+      "textMuted",
+      "border",
+      "primary",
+      "onPrimary",
+      "primaryHover",
+      "selection"
+    ],
+    "optional_roles": [
+      "secondaryHover",
+      "statusSurface",
+      "navigation",
+      "onNavigation",
+      "navigationActive",
+      "onNavigationActive",
+      "liveSignal",
+      "chartOutput"
+    ],
+    "contrast_pairs": [
+      [
+        "text",
+        "background"
+      ],
+      [
+        "text",
+        "surface"
+      ],
+      [
+        "text",
+        "selection"
+      ],
+      [
+        "textMuted",
+        "background"
+      ],
+      [
+        "textMuted",
+        "surface"
+      ],
+      [
+        "textMuted",
+        "selection"
+      ],
+      [
+        "onPrimary",
+        "primary"
+      ],
+      [
+        "onPrimary",
+        "primaryHover"
+      ]
+    ]
+  },
+  "display_name": "PWA – Interactive Mobile",
+  "description": "A mobile toolbench with interactive visualizations and session history.",
+  "category": "web-pwa-app",
+  "target_platforms": [
+    "windows",
+    "linux"
+  ],
+  "mandatory_features": [
+    "tools",
+    "visualization",
+    "session-history",
+    "responsive",
+    "local-storage",
+    "palettes",
+    "installation",
+    "offline",
+    "controlled-updates",
+    "static-build",
+    "docs"
+  ],
+  "tools": [
+    {
+      "id": "node",
+      "executable": "node",
+      "requirement": "Node.js 22 or newer. No npm packages needed."
+    }
+  ],
+  "file_rules": [
+    {
+      "path": "app/index.html",
+      "mode": "render"
+    },
+    {
+      "path": "app/project.mjs",
+      "mode": "render"
+    },
+    {
+      "path": "README.md",
+      "mode": "render"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "render"
+    }
+  ],
+  "checks": [
+    {
+      "id": "build-and-test",
+      "phase": "generation",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "tool": "node",
+      "argv": [
+        "--test",
+        "tests/application.test.mjs"
+      ],
+      "cwd": ".",
+      "timeout_seconds": 60
+    }
+  ]
+}

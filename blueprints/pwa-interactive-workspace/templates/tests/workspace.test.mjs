@@ -20,7 +20,7 @@ test('build is deterministic, complete and uses deployment-relative identity', (
   assert.ok(manifest.short_name);
   assert.equal(manifest.description, project.description);
   assert.equal(manifest.display, 'standalone');
-  assert.ok(!Object.hasOwn(manifest, 'id'));
+  assert.equal(manifest.id, `/${project.slug}/?app=${encodeURIComponent(project.slug)}`);
   const root = 'https://example.test/';
   const nested = 'https://example.test/tools/workspace/';
   for (const base of [root, nested]) {
@@ -50,6 +50,21 @@ test('build is deterministic, complete and uses deployment-relative identity', (
       assert.ok(files.has(url.pathname.slice(1)), `${name} imports ${module}`);
     }
   }
+});
+
+test('manifest identity preserves the legacy ID across deployment paths and launch URL changes', () => {
+  const origin = 'https://example.test';
+  const ids = ['/', `/${project.slug}/`, '/tools/renamed-repository/'].map(path => {
+    const manifest = JSON.parse(buildRelease(path).files.get('manifest.webmanifest'));
+    const manifestUrl = new URL(`${path}manifest.webmanifest`, origin);
+    const legacyId = applicationScope(project.slug, manifestUrl).start;
+    const effectiveId = start => new URL(manifest.id, new URL(start, manifestUrl).origin).href;
+    assert.equal(effectiveId(manifest.start_url), legacyId);
+    assert.equal(effectiveId('./index.html?mode=resume#settings'), legacyId);
+    return legacyId;
+  });
+  assert.equal(new Set(ids).size, ids.length);
+  assert.throws(() => buildRelease('//other.test/'), /origin-relative/);
 });
 
 test('only the app’s exact deployment and valid older release keys qualify for cleanup', () => {

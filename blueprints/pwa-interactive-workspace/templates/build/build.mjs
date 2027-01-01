@@ -10,9 +10,14 @@ const worker = new URL('./worker.mjs', import.meta.url);
 const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const reserved = ['manifest.webmanifest', 'service-worker.js', 'LICENSE'];
 
-/** Build a complete, deterministic release in memory. app/ contains public files only. */
-export function buildRelease() {
+/** Build a complete release for an origin-relative deployment directory, with a trailing slash. */
+export function buildRelease(deploymentPath = `/${encodeURIComponent(project.slug)}/`) {
   if (Number(process.versions.node.split('.')[0]) < 22) throw new Error('Install Node.js 22 or newer.');
+  if (!deploymentPath.startsWith('/') || deploymentPath.includes('//') ||
+      !deploymentPath.endsWith('/') || /[\\?#\s\x00-\x1f]/.test(deploymentPath)) {
+    throw new Error('Use an origin-relative deployment directory with a trailing slash, or / for the origin root.');
+  }
+  const identityPath = new URL(deploymentPath, 'https://example.invalid').pathname;
   const files = new Map();
   function collect(dir, prefix = '') {
     for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) =>
@@ -35,7 +40,8 @@ export function buildRelease() {
     short_name: [...project.name].slice(0, 24).join(''),
     description: project.description,
     lang: 'en',
-    // With no explicit id, the browser uses the resolved start URL as the stable identity.
+    // IDs resolve against the origin. Keep the original fallback identity even if the launch URL changes.
+    id: `${identityPath}?app=${encodeURIComponent(project.slug)}`,
     start_url: `./?app=${encodeURIComponent(project.slug)}`,
     scope: './',
     display: 'standalone',
@@ -61,8 +67,8 @@ export function buildRelease() {
 }
 
 /** Publish immutable assets under dist/<release>, checking an existing output byte for byte. */
-export function writeRelease(parent = join(root, 'dist')) {
-  const { release, files } = buildRelease();
+export function writeRelease(parent = join(root, 'dist'), deploymentPath) {
+  const { release, files } = buildRelease(deploymentPath);
   mkdirSync(parent, { recursive: true });
   const directory = join(parent, release);
   const stage = mkdtempSync(join(parent, '.workspace-build-'));
@@ -90,6 +96,6 @@ export function writeRelease(parent = join(root, 'dist')) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  const { directory, files } = writeRelease();
+  const { directory, files } = writeRelease(undefined, process.argv[2]);
   console.log(`Built ${files.size} static resources in ${directory}`);
 }

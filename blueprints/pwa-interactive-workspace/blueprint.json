@@ -1,7 +1,7 @@
 {
   "contract_version": 1,
   "blueprint_id": "pwa-interactive-workspace",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "display_name": "PWA – Interactive Workspace",
   "description": "Static, installable workspace with responsive panels, local records, reusable controls, themes and offline updates.",
   "category": "web-pwa-app",

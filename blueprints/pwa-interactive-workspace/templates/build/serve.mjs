@@ -38,7 +38,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   const port = Number(process.argv[2] ?? 8080);
   const mount = process.argv[3] ?? '/';
   if (!Number.isInteger(port) || port < 0 || port > 65535) throw new Error('Choose a port from 0 to 65535.');
-  const server = staticServer(writeRelease().files, mount);
+  const server = staticServer(writeRelease(undefined, mount).files, mount);
   server.on('error', error => { console.error(`Local server: ${error.message}`); process.exitCode = 1; });
   server.listen(port, '127.0.0.1', () => {
     console.log(`Open http://127.0.0.1:${server.address().port}${mount} in your browser. Press Ctrl+C to stop.`);

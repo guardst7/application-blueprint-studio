@@ -14,8 +14,8 @@ from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 
 
-def wait_for(predicate, process):
-    deadline = monotonic() + 30
+def wait_for(predicate, process, timeout):
+    deadline = monotonic() + timeout
     while monotonic() < deadline:
         result = predicate()
         if result:
@@ -30,6 +30,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("first", type=Path)
     parser.add_argument("second", type=Path)
+    parser.add_argument("--fresh", action="store_true",
+                        help="Require absent project environments and test installation and offline relaunch.")
     args = parser.parse_args()
     if sys.platform != "win32":
         parser.error("A native Windows desktop is required.")
@@ -64,21 +66,40 @@ def main():
             title, slug = setup["name"], setup["slug"]
             before = titled_windows(title)
             cmd = os.environ["ComSpec"]
-            env = dict(os.environ, ANALYTICS_PYTHON=sys.executable, LOCALAPPDATA=str(profile), PYTHONDONTWRITEBYTECODE="1")
-            with subprocess.Popen(f'"{cmd}" /d /s /c ""{batch}""', executable=cmd, env=env,
-                                  cwd=scratch, creationflags=subprocess.CREATE_NO_WINDOW) as process:
-                try:
-                    windows = wait_for(lambda: titled_windows(title) - before, process)
-                    marker = wait_for(lambda: next(profile.glob(f"{slug}-*/initialized"), None), process)
-                    for handle in windows:
-                        user32.PostMessageW(handle, 0x0010, 0, 0)
-                    if process.wait(timeout=12):
-                        raise AssertionError(f"{slug} reported an error closing its native window.")
-                finally:
-                    if process.poll() is None:
+            env = dict(os.environ, LOCALAPPDATA=str(profile))
+            if args.fresh:
+                if (project / ".venv").exists():
+                    raise AssertionError(f"{project} already has a virtual environment.")
+                env.pop("ANALYTICS_PYTHON", None)
+            else:
+                env["ANALYTICS_PYTHON"] = sys.executable
+
+            def launch(environment, timeout):
+                """Wait for the native window and database marker, then close the window."""
+                with subprocess.Popen(f'"{cmd}" /d /s /c ""{batch}""', executable=cmd, env=environment,
+                                      cwd=scratch, creationflags=subprocess.CREATE_NO_WINDOW) as process:
+                    try:
+                        wait_for(lambda: titled_windows(title) - before, process, timeout)
+                        marker = wait_for(lambda: next(profile.glob(f"{slug}-*/initialized"), None), process, 30)
+                    finally:
                         for handle in titled_windows(title) - before:
                             user32.PostMessageW(handle, 0x0010, 0, 0)
-                        process.wait(timeout=12)
+                        try:
+                            process.wait(timeout=12)
+                        except subprocess.TimeoutExpired:
+                            process.kill()
+                            process.wait(timeout=12)
+                    if process.returncode:
+                        raise AssertionError(f"{slug} reported an error closing its native window.")
+                return marker
+
+            marker = launch(env, 240 if args.fresh else 30)
+            if args.fresh:
+                site = project / ".venv" / "Lib" / "site-packages"
+                versions_before = {file: file.stat().st_mtime_ns for file in site.glob("*.dist-info/METADATA")}
+                assert (project / ".venv" / "Scripts" / "python.exe").is_file() and versions_before
+                assert launch(dict(env, PIP_NO_INDEX="1", PIP_FIND_LINKS=""), 30) == marker
+                assert versions_before == {file: file.stat().st_mtime_ns for file in site.glob("*.dist-info/METADATA")}
             store = marker.parent
             database = store / "operations.db"
             preferences = store / "settings.json"
@@ -94,7 +115,8 @@ def main():
             with first:
                 first.execute("CREATE TABLE isolation_check (value TEXT)")
             assert second.execute("SELECT name FROM sqlite_schema WHERE name='isolation_check'").fetchone() is None
-        print(json.dumps({"windows_native_launches": results, "storage_isolation": True}, indent=2))
+        print(json.dumps({"windows_native_launches": results, "storage_isolation": True,
+                          "fresh_setup_and_offline_relaunch": args.fresh}, indent=2))
 
 
 if __name__ == "__main__":

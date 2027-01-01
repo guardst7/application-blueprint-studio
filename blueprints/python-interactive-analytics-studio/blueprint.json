@@ -1,7 +1,7 @@
 {
   "contract_version": 1,
   "blueprint_id": "python-interactive-analytics-studio",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "display_name": "Python Interactive Analytics Studio",
   "description": "Standalone SQLite-backed operations dashboards and a reusable library of interactive desktop analytics components.",
   "category": "desktop",

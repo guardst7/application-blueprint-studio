@@ -1,7 +1,7 @@
 {
   "contract_version": 1,
   "blueprint_id": "python-interactive-analytics-studio",
-  "blueprint_version": "1.0.0",
+  "blueprint_version": "1.0.1",
   "repository_parent": "__ABS_TEST_ROOT__",
   "project": {
     "name": "Operations Analytics",

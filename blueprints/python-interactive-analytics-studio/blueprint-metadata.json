@@ -24,6 +24,6 @@
     "Windows",
     "Linux"
   ],
-  "generation_instructions": "Choose the blueprint in New Project. Select compatible palettes if needed. Create the project, install requirements explicitly and run the launcher in the generated README.",
-  "prerequisites": "CPython 3.12 or 3.13, Tcl/Tk, SQLite 3.38+ and the pinned runtime wheels listed in the generated README."
+  "generation_instructions": "Choose the blueprint in New Project. Select compatible palettes if needed. Create the project and run its launcher. First launch creates .venv and installs the pinned dependencies.",
+  "prerequisites": "CPython 3.12 or 3.13 with Tcl/Tk, SQLite 3.38+ and venv support. First launch needs access to a package index or an offline directory of pinned wheels."
 }

@@ -1,5 +1,14 @@
 # Implementation plan and tracker
 
+## Python Interactive Analytics Studio 1.0.1 launcher correction
+
+- Worked on `main` from `1c3df72`. The reported 1.0.0 project required a pre-existing interpreter and dependencies. Its launch scripts provided no way to create the environment or finish setup after an interruption. The previous launcher verification supplied a prepared interpreter through `ANALYTICS_PYTHON`.
+- Updated both generated launchers, shared dependency setup, launch documentation, and the Windows verifier. Both launchers use the project-local `.venv`, existing pinned wheel list and `scripts/run.py` entry point. The launchers retain the prepared-interpreter override and app arguments. The analytics source, SQLite model, palette adapter and project options are unchanged.
+- Installed [1.0.1](artifacts/blueprints/python-interactive-analytics-studio-1.0.1.zip) in the checkout library. The sealed export matches the import archive byte for byte. All 14 previous versions, 749 package entries and five palette packages matched the pre-import backup. Only the two analytics discovery instructions and their update timestamp changed among existing library rows. Both databases passed integrity and foreign-key checks. The pre-existing modification to `db/application.db` remains byte-identical.
+- Windows first launch from a fresh ABS project passed with 15 pinned packages installed by the generated batch launcher and both SQLite migrations applied. The dashboard rendered 8,709 rows. Offline relaunch, interrupted installation recovery and repair of an incomplete Matplotlib installation passed. The generated suite passed 13 tests and native chart, filter, navigation and palette checks across the three palette configurations. The 40 ABS regressions, native ABS GUI and palette workflows, and both seed checks passed.
+- The normal Windows account read and staged the deliverables and library database into a temporary Git index. The real index and the existing application database were preserved during the check.
+- Native Linux is unverified on this host. See the [1.0.1 verification report](artifacts/evidence/python-interactive-analytics-studio/1.0.1/VERIFICATION.md) for commands, recovery evidence and file access results.
+
 ## New Project result screen
 
 - Replaced the raw result panel with an outcome banner, a reviewed Project summary and a Blueprint used card. The Blueprint card reads from the sealed package used to produce the reviewed plan. The wizard measures elapsed seconds around the generation call and reveals exact JSON and the existing CLI command under Technical details.

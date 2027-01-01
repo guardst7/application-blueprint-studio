@@ -1,0 +1,226 @@
+{
+  "workspace": "C:\\Users\\seant\\AppData\\Local\\Temp\\ABS analytics 101 c0uxc9j1",
+  "account": "laptop-v1ibtj0k\\seant",
+  "multiple": {
+    "generated": {
+      "contract_version": 1,
+      "command": "project create",
+      "status": "succeeded",
+      "code": 0,
+      "message": "Verified project published",
+      "operation_id": "1cee66266348453ebaa23615c80a20a0",
+      "data": {
+        "job_id": "1cee66266348453ebaa23615c80a20a0",
+        "destination": "C:\\Users\\seant\\AppData\\Local\\Temp\\ABS analytics 101 c0uxc9j1\\analytics-launch-multiple",
+        "checks": [
+          {
+            "id": "generated-source-check",
+            "tool": "python",
+            "argv": [
+              "scripts/check_source.py"
+            ],
+            "executable": "C:\\Repos\\application-blueprint-studio\\.venv\\Scripts\\python.exe",
+            "cwd": ".",
+            "status": "passed",
+            "exit_code": 0,
+            "duration_ms": 2663,
+            "output": "Generated Python source compiles.\r\n",
+            "truncated": false
+          }
+        ],
+        "digest": "bacf45b239c4e19b300afa99d8663343259497a41e8b9a7e5e4a39b4d96c3f3c",
+        "tools": {
+          "python": {
+            "python": [
+              3,
+              13,
+              3
+            ],
+            "sqlite": "3.49.1",
+            "tk": "8.6"
+          }
+        },
+        "verification": "passed",
+        "policy": "1"
+      },
+      "diagnostics": []
+    },
+    "venv_absent_after_generation": true,
+    "native_tests": "passed"
+  },
+  "single": {
+    "generated": {
+      "contract_version": 1,
+      "command": "project create",
+      "status": "succeeded",
+      "code": 0,
+      "message": "Verified project published",
+      "operation_id": "22178621e9304969a1c0fcc6e796d33d",
+      "data": {
+        "job_id": "22178621e9304969a1c0fcc6e796d33d",
+        "destination": "C:\\Users\\seant\\AppData\\Local\\Temp\\ABS analytics 101 c0uxc9j1\\analytics-launch-single",
+        "checks": [
+          {
+            "id": "generated-source-check",
+            "tool": "python",
+            "argv": [
+              "scripts/check_source.py"
+            ],
+            "executable": "C:\\Repos\\application-blueprint-studio\\.venv\\Scripts\\python.exe",
+            "cwd": ".",
+            "status": "passed",
+            "exit_code": 0,
+            "duration_ms": 2797,
+            "output": "Generated Python source compiles.\r\n",
+            "truncated": false
+          }
+        ],
+        "digest": "bacf45b239c4e19b300afa99d8663343259497a41e8b9a7e5e4a39b4d96c3f3c",
+        "tools": {
+          "python": {
+            "python": [
+              3,
+              13,
+              3
+            ],
+            "sqlite": "3.49.1",
+            "tk": "8.6"
+          }
+        },
+        "verification": "passed",
+        "policy": "1"
+      },
+      "diagnostics": []
+    },
+    "venv_absent_after_generation": true,
+    "native_tests": "passed"
+  },
+  "zero": {
+    "generated": {
+      "contract_version": 1,
+      "command": "project create",
+      "status": "succeeded",
+      "code": 0,
+      "message": "Verified project published",
+      "operation_id": "36b2941cac7044c8b7f28dbef231091b",
+      "data": {
+        "job_id": "36b2941cac7044c8b7f28dbef231091b",
+        "destination": "C:\\Users\\seant\\AppData\\Local\\Temp\\ABS analytics 101 c0uxc9j1\\analytics-launch-zero",
+        "checks": [
+          {
+            "id": "generated-source-check",
+            "tool": "python",
+            "argv": [
+              "scripts/check_source.py"
+            ],
+            "executable": "C:\\Repos\\application-blueprint-studio\\.venv\\Scripts\\python.exe",
+            "cwd": ".",
+            "status": "passed",
+            "exit_code": 0,
+            "duration_ms": 2680,
+            "output": "Generated Python source compiles.\r\n",
+            "truncated": false
+          }
+        ],
+        "digest": "bacf45b239c4e19b300afa99d8663343259497a41e8b9a7e5e4a39b4d96c3f3c",
+        "tools": {
+          "python": {
+            "python": [
+              3,
+              13,
+              3
+            ],
+            "sqlite": "3.49.1",
+            "tk": "8.6"
+          }
+        },
+        "verification": "passed",
+        "policy": "1"
+      },
+      "diagnostics": []
+    },
+    "venv_absent_after_generation": true,
+    "native_tests": "passed"
+  },
+  "windows-first-launch": {
+    "window_title": "Operations Analytics Launcher Multiple",
+    "migrations": [
+      1,
+      2
+    ],
+    "observations": 8709,
+    "settings": {
+      "geometry": "1440x900",
+      "palette": "slate-blue-light",
+      "scale": 1.0
+    },
+    "exit_code": 0,
+    "pip_installed": true
+  },
+  "windows-relaunch": {
+    "window_title": "Operations Analytics Launcher Multiple",
+    "migrations": [
+      1,
+      2
+    ],
+    "observations": 8709,
+    "settings": {
+      "geometry": "1440x900",
+      "palette": "slate-blue-light",
+      "scale": 1.0
+    },
+    "exit_code": 0,
+    "pip_installed": false,
+    "installed_metadata_timestamps_unchanged": true
+  },
+  "interrupted-setup": {
+    "venv_created": true,
+    "app_stopped_before_initialization": true
+  },
+  "windows-recovered-install": {
+    "window_title": "Operations Analytics Launcher Zero",
+    "migrations": [
+      1,
+      2
+    ],
+    "observations": 8709,
+    "settings": {
+      "geometry": "1440x900",
+      "palette": null,
+      "scale": 1.0
+    },
+    "exit_code": 0,
+    "pip_installed": true
+  },
+  "windows-repaired-dependency": {
+    "window_title": "Operations Analytics Launcher Zero",
+    "migrations": [
+      1,
+      2
+    ],
+    "observations": 8709,
+    "settings": {
+      "geometry": "1440x900",
+      "palette": null,
+      "scale": 1.0
+    },
+    "exit_code": 0,
+    "pip_installed": true
+  },
+  "windows-single-palette": {
+    "window_title": "Operations Analytics Launcher Single",
+    "migrations": [
+      1,
+      2
+    ],
+    "observations": 8709,
+    "settings": {
+      "geometry": "1440x900",
+      "palette": "slate-blue-dark",
+      "scale": 1.0
+    },
+    "exit_code": 0,
+    "pip_installed": true
+  },
+  "package_sha256": "be491cf9de0273caa88575f57f57df64e073cf39d6c1e632204aa5e478afa9a7"
+}

@@ -1,5 +1,11 @@
 # Handoff
 
+## Python Interactive Analytics Studio 1.0.1
+
+The checkout library includes **Python Interactive Analytics Studio 1.0.1**. Select it in **New Project**, then start the generated app with `launch-windows.bat` or `./launch-linux.sh`. First launch creates `.venv` and installs the pinned wheels. The generated README covers offline wheels and recovery. The original 1.0.0 project remains available for comparison.
+
+The Windows launcher created a clean environment and opened a populated dashboard. Restart reused that environment. Native Linux is unverified on the available host. [Import ZIP](artifacts/blueprints/python-interactive-analytics-studio-1.0.1.zip) · [Native window capture](artifacts/evidence/python-interactive-analytics-studio/1.0.1/windows-first-launch.png) · [Verification report](artifacts/evidence/python-interactive-analytics-studio/1.0.1/VERIFICATION.md)
+
 ## New Project result screen
 
 Start Studio with `launch-windows.bat` on Windows or `./launch-linux.sh` on Linux. In **New Project**, review and authorize generation. The final screen confirms verified publication and shows the project author, description, folder, verification result and elapsed time. **Blueprint used** shows the exact version's category, technologies and prerequisites. Use **Open project folder** or **Open README** to continue, or expand **Technical details** to copy the original result JSON and CLI command.

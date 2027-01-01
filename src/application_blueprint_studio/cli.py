@@ -11,6 +11,7 @@ from threading import Event, current_thread, main_thread
 
 from . import __version__
 from .application import Studio
+from .contracts import setup_contract
 from .domain import StudioError, read_json, strict_json
 from .filesystem import checked_path
 from .verification import authorization
@@ -45,7 +46,7 @@ def parser() -> Parser:
     gui.add_argument("--smoke-report", type=Path)
     root_commands.add_parser("doctor", help="Report host and database availability")
     maps = {}
-    for group in ("blueprint", "project", "history", "database", "profile", "settings"):
+    for group in ("blueprint", "palette", "project", "history", "database", "profile", "settings"):
         maps[group] = root_commands.add_parser(group).add_subparsers(dest="action", required=True)
 
     def command(group: str, action: str, *, key=False, version=False, approval=False, identity=False):
@@ -121,9 +122,18 @@ def parser() -> Parser:
     evidence.add_argument("--verification-id", required=True, type=int)
     evidence.add_argument("--output", required=True, type=Path)
     command("blueprint", "evidence-import", approval=True, identity=True).add_argument("--source", required=True, type=Path)
-    command("project", "plan").add_argument("--config", required=True, type=Path)
+    command("palette", "list")
+    command("palette", "search").add_argument("--query", required=True)
+    command("palette", "show", key=True)
+    command("palette", "remove", key=True, approval=True)
+    command("palette", "import").add_argument("--source", required=True, type=Path)
+    command("palette", "update", key=True).add_argument("--source", required=True, type=Path)
+    plan = command("project", "plan")
     create = command("project", "create")
-    create.add_argument("--config", required=True, type=Path)
+    for sub in (plan, create):
+        sub.add_argument("--config", required=True, type=Path)
+        sub.add_argument("--palette", action="append", metavar="ID")
+        sub.add_argument("--default-palette", metavar="ID")
     create.add_argument("--allow-execute", action="store_true")
     command("history", "list").add_argument("--status", choices=("planned", "generating", "verifying", "publishing",
                                                                "succeeded", "failed", "cancelled", "interrupted"))
@@ -215,8 +225,25 @@ def _dispatch(studio: Studio, args: argparse.Namespace, cancel: Event) -> dict:
             return verification.import_report(args.source, confirm=args.confirm, operator=args.operator or studio.get_operator())
         return studio.lifecycle(action, key, version if action != "deactivate" else None,
                                 confirm=args.confirm, operator=args.operator)
+    if group == "palette":
+        palettes = studio.palettes
+        if action in {"list", "search"}:
+            return {"palettes": palettes.list(getattr(args, "query", ""))}
+        if action == "show":
+            return palettes.show(args.key)
+        if action == "remove":
+            authorization(args.confirm)
+            return palettes.remove(args.key)
+        return palettes.save(args.source, getattr(args, "key", None))
     if group == "project":
         setup = _load(args.config)
+        if args.palette is not None or args.default_palette is not None:
+            setup_contract(setup)
+        if args.palette is not None:
+            setup["palettes"] = args.palette
+            setup.pop("default_palette", None)
+        if args.default_palette is not None:
+            setup["default_palette"] = args.default_palette
         if action == "plan":
             return studio.generation.plan(setup).describe()
         return studio.generation.create(setup, allow_execute=args.allow_execute, cancel=cancel)

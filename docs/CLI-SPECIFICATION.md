@@ -24,8 +24,14 @@ Executable name `abs-studio`; source equivalent `python -m application_blueprint
 | blueprint activate --id KEY --version VER --confirm | select certified version; rollback is same command selecting older certified version |
 | blueprint deactivate --id KEY --confirm | clear active version |
 | blueprint delete --id KEY --version VER --confirm | delete inactive version after confirmation |
-| project plan --config PATH | validate/resolve/dry-run, list output actions and prerequisites |
-| project create --config PATH --allow-execute | stage, render, run baseline required checks, publish no-clobber; Git from setup |
+| palette list | list installed IDs and token metadata |
+| palette search --query TEXT | search palette IDs, metadata, role names and hex values |
+| palette show --id ID | show complete token metadata and asset inventory |
+| palette import --source DIR | validate and import one package directory |
+| palette update --id ID --source DIR | replace one package while retaining its ID |
+| palette remove --id ID --confirm | remove an installed palette and its assets |
+| project plan --config PATH [--palette ID ...] [--default-palette ID] | validate, resolve and preview outputs and prerequisites |
+| project create --config PATH [--palette ID ...] [--default-palette ID] --allow-execute | stage, verify and publish |
 | history list [--status STATUS] | recent generation jobs |
 | history show --job ID | job details and evidence |
 | database backup --database application|blueprints --output PATH | consistent backup to new path |

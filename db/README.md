@@ -9,6 +9,7 @@ The source checkout uses `db/application.db` and `db/blueprints.db` as its live 
 | migrations/blueprints/0001_initial.sql | Library schema |
 | migrations/blueprints/0002_blueprint_metadata.sql | Editable blueprint discovery metadata and initial catalogs |
 | migrations/blueprints/0003_normalized_metadata_keywords.sql | Reusable keyword lookup and blueprint associations |
+| migrations/blueprints/0004_color_palettes.sql | Color Palette Library records and lossless asset storage |
 | init_databases.py | Reconstruct pristine database(s), no overwrite |
 | verify_databases.py | Copy the seeds from `backup/init/` and test their schema constraints |
 | DATABASE-VALIDATION.txt | Actual results at design delivery |

@@ -1,7 +1,7 @@
 {
   "contract_version": 1,
   "blueprint_id": "pwa-interactive-workspace",
-  "blueprint_version": "1.0.2",
+  "blueprint_version": "1.1.0",
   "repository_parent": "__ABS_TEST_ROOT__",
   "project": {
     "name": "Workspace Field Notes",

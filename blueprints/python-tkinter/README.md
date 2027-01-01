@@ -1,8 +1,8 @@
 # Python Tkinter Desktop blueprint
 
-Version 1.2.0 targets Windows and Linux and uses Python 3.12+, Tcl/Tk and SQLite 3.38+. Generated projects include `launch-windows.bat` and executable `launch-linux.sh` at their root. Both use the source entry point and prefer the project's `.venv`. The source reference runs independently from `reference/`. The build script parameterizes its project identity, startup theme, optional examples and project license. It validates the exact package contract and publishes an importable ZIP.
+Version 1.3.2 targets Windows and Linux and uses Python 3.12+, Tcl/Tk and SQLite 3.38+. Generated projects include `launch-windows.bat` and executable `launch-linux.sh` at their root. Both use the source entry point and prefer the project's `.venv`. The source reference runs independently from `reference/`. The build script parameterizes its project identity, optional examples and project license. It validates the exact package contract and publishes an importable ZIP.
 
-The default sample starts with a system theme and an empty record library. The demo sample starts in dark mode, inserts a labeled record once and includes a demo data guide. The relational sample adds an empty Collections and Items workspace with a foreign-key picker, searchable and sortable tables, archive and restore, and CSV export. Its [option](docs/options.md) defaults to off.
+The default sample starts with the blueprint palette and an empty record library. The demo adds a labeled record and a demo data guide. The relational sample adds an empty Collections and Items workspace with a foreign-key picker, searchable and sortable tables, archive and restore, and CSV export. Its [option](docs/options.md) defaults to off.
 
 The sample's Home, Data and Settings pages demonstrate how to compose shared Tk widgets with app-owned content. Generated projects include a customization guide at `docs/UI-DESIGN.md`. Use the [UI evaluation guide](docs/ui-evaluation.md) when reviewing the default sample, demo variant or a customized app.
 

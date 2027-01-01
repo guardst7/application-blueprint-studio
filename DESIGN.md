@@ -22,6 +22,8 @@ flowchart TD
 ```
 All I/O flows through explicit interfaces. No widget, CLI parser or blueprint contains SQL or owns business rules. GUI event handlers dispatch service requests and worker threads communicate via queues; use a separate SQLite connection per worker. CLI uses the same services synchronously. Never import tkinter in CLI/core code.
 
+The shared palette service owns package validation and database transactions. The generator resolves selected palette IDs in one read snapshot and emits portable token JSON and provenance using the declarative manifest capability. Framework-specific styles, runtime controls and preferences are part of the generated application. See the [palette authoring standard](docs/blueprint-development/PALETTE-AUTHORING-STANDARD.md).
+
 ## 3. Suggested source layout (not the generated template layout)
 ```text
 src/application_blueprint_studio/

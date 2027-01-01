@@ -1,7 +1,13 @@
 {
   "contract_version": 1,
   "blueprint_id": "python-web",
-  "version": "1.0.0",
+  "version": "1.1.1",
+  "palette": {
+    "output": "src/__PROJECT_ID__/palette-bundle.json",
+    "required_roles": ["background", "surface", "text", "textMuted", "border", "primary", "onPrimary", "primaryHover", "selection"],
+    "optional_roles": [],
+    "contrast_pairs": [["text", "background"], ["text", "surface"], ["text", "selection"], ["textMuted", "background"], ["textMuted", "surface"], ["textMuted", "selection"], ["onPrimary", "primary"], ["onPrimary", "primaryHover"]]
+  },
   "display_name": "Python Web Application",
   "description": "Local Flask and Waitress application with SQLite, responsive pages and a working records example.",
   "category": "web",

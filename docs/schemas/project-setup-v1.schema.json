@@ -1,6 +1,11 @@
 {
   "type": "object",
   "properties": {
+    "palettes": {
+      "type": "array", "maxItems": 16, "uniqueItems": true,
+      "items": {"type": "string", "maxLength": 63, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"}
+    },
+    "default_palette": {"type": "string", "maxLength": 63, "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"},
     "contract_version": {
       "const": 1
     },

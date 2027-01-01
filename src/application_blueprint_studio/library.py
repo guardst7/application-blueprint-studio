@@ -12,6 +12,7 @@ from .domain import StudioError, canonical, digest, strict_json, utc_now
 from .filesystem import portable
 from .metadata import MetadataRepository
 from .packages import Entry, MAX_ENTRIES, MAX_FILE, MAX_TOTAL, Package, validate_entries
+from .palettes import check_palettes
 from .repositories import Database
 
 INVENTORY = """SELECT relative_path AS path, entry_kind AS kind, file_size AS size,
@@ -60,6 +61,7 @@ def check_library(connection: sqlite3.Connection) -> None:
         package = _snapshot(connection, selected)
         if selected["policy_version"] == POLICY:
             _check_certificate(connection, selected, package)
+    check_palettes(connection)
 
 
 def _check_certificate(connection: sqlite3.Connection, version: dict, package: Package) -> None:

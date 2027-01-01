@@ -31,6 +31,9 @@ def build(output: Path | None) -> None:
                    "--workpath", str(root / "build"), "--distpath", str(root / "dist")]
         if os.name == "nt":
             command.append("--windowed")
+        palette = ROOT / "src" / MODULE / "palette-bundle.json"
+        if palette.is_file():
+            command.extend(["--add-data", f"{palette}:{MODULE}"])
         command.append(str(ROOT / "src" / MODULE / "__main__.py"))
         subprocess.run(command, cwd=root, check=True, timeout=600)
         bundle = root / "dist" / COMMAND

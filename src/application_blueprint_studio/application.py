@@ -18,6 +18,7 @@ from .generation import Generator
 from .library import BlueprintRepository, check_library
 from .metadata import MetadataRepository
 from .packages import export_package, load_package
+from .palettes import PaletteLibrary
 from .processes import platform_id, tool_path
 from .repositories import ApplicationRepository, Database
 from .verification import Verification, authorization
@@ -33,7 +34,8 @@ class Studio:
         self.application = ApplicationRepository(self.databases["application"])
         self.library = BlueprintRepository(self.databases["blueprints"])
         self.metadata = MetadataRepository(self.databases["blueprints"])
-        self.generation = Generator(self.application, self.library)
+        self.palettes = PaletteLibrary(self.databases["blueprints"])
+        self.generation = Generator(self.application, self.library, self.palettes)
         self.verification = Verification(self.application, self.library)
 
     def startup(self) -> dict:

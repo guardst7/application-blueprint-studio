@@ -51,7 +51,7 @@ class MetadataImportTests(unittest.TestCase):
         return raised.exception.data["metadata_comparison"]
 
     def integrity(self):
-        self.assertEqual(self.database.check()["schema_version"], 3)
+        self.assertEqual(self.database.check()["schema_version"], 4)
         with self.database.connect() as db:
             self.assertEqual(db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
             self.assertEqual(db.execute("PRAGMA foreign_key_check").fetchall(), [])

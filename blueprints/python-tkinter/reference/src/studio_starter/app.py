@@ -18,7 +18,7 @@ from collections.abc import Iterator, Mapping
 
 from . import config
 from .desktop import (
-    LG, MD, PREFERENCES, SM, XS, Column, ConfirmationDialog, DataTable, Field,
+    LG, MD, SM, XS, Column, ConfirmationDialog, DataTable, Field,
     FormDialog, Row, Shell, Theme, Toolbar, card, heading, labeled_input,
 )
 from .native_check import smoke
@@ -237,31 +237,33 @@ class Desktop:
         """Demonstrate a settings page built from titled cards and labeled controls."""
         content = self.shell.content
         heading(content, "Settings", "Choose how this app looks and see where it stores your data.")
-        appearance = card(content, "Appearance")
-        appearance.pack(fill="x", pady=(0, MD))
-        self.theme_value = tk.StringVar(self.root, value=self.store.theme().capitalize())
-        controls = ttk.Frame(appearance, style="Toolbar.TFrame")
-        controls.pack(anchor="w", pady=(SM, XS))
-        selector = ttk.Combobox(controls, name="display_theme", textvariable=self.theme_value,
-                                values=list(PREFERENCES), state="readonly", width=12)
-        label = labeled_input(controls, "Display theme", selector)
-        label.configure(style="Panel.TLabel")
-        label.pack(side="left", padx=(0, SM))
-        selector.pack(side="left")
-        buttons = Toolbar(controls, style="Toolbar.TFrame")
-        buttons.pack(side="left", padx=(SM, 0))
-        self.apply_button = buttons.add("Apply theme", self.apply_theme, primary=True)
-        ttk.Label(appearance, text="System uses the theme information available to Tk.",
-                  style="PanelMuted.TLabel", wraplength=420).pack(anchor="w", pady=(SM, 0))
+        palettes = self.theme.palettes.tokens
+        if len(palettes) > 1:
+            appearance = card(content, "Appearance")
+            appearance.pack(fill="x", pady=(0, MD))
+            self.theme_choices = {f"{tokens['name']} ({key})": key for key, tokens in palettes.items()}
+            selected = next(label for label, key in self.theme_choices.items() if key == self.theme.selected)
+            self.theme_value = tk.StringVar(self.root, value=selected)
+            controls = ttk.Frame(appearance, style="Toolbar.TFrame")
+            controls.pack(anchor="w", pady=(SM, XS))
+            selector = ttk.Combobox(controls, name="display_theme", textvariable=self.theme_value,
+                                    values=list(self.theme_choices), state="readonly", width=45)
+            label = labeled_input(controls, "Color palette", selector)
+            label.configure(style="Panel.TLabel")
+            label.pack(side="left", padx=(0, SM))
+            selector.pack(side="left")
+            buttons = Toolbar(controls, style="Toolbar.TFrame")
+            buttons.pack(side="left", padx=(SM, 0))
+            self.apply_button = buttons.add("Apply palette", self.apply_theme, primary=True)
         card(content, "Data folder", detail=str(self.store.file.parent)).pack(fill="x")
 
     def apply_theme(self) -> None:
         """Save the theme preference, apply it and report success."""
-        selected = PREFERENCES[self.theme_value.get()]
+        selected = self.theme_choices[self.theme_value.get()]
         self.store.set_theme(selected)
         self.theme.apply(selected)
         self.logger.info("Display preference updated")
-        self.shell.status.set("Theme saved")
+        self.shell.status.set("Palette saved")
 
     def logs(self) -> None:
         """Show structured local events and the versions of the runtime tools."""

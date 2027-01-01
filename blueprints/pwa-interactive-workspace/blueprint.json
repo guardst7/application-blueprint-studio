@@ -1,7 +1,13 @@
 {
   "contract_version": 1,
   "blueprint_id": "pwa-interactive-workspace",
-  "version": "1.0.2",
+  "version": "1.1.0",
+  "palette": {
+    "output": "app/palette-bundle.json",
+    "required_roles": ["background", "surface", "text", "textMuted", "border", "primary", "onPrimary", "primaryHover", "selection"],
+    "optional_roles": ["secondaryHover", "statusSurface", "navigation", "onNavigation", "navigationActive", "onNavigationActive", "liveSignal", "chartOutput"],
+    "contrast_pairs": [["text", "background"], ["text", "surface"], ["text", "selection"], ["textMuted", "background"], ["textMuted", "surface"], ["textMuted", "selection"], ["onPrimary", "primary"], ["onPrimary", "primaryHover"]]
+  },
   "display_name": "PWA – Interactive Workspace",
   "description": "Static, installable workspace with responsive panels, local records, reusable controls, themes and offline updates.",
   "category": "web-pwa-app",

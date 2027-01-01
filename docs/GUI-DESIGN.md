@@ -7,6 +7,7 @@ Practical desktop workspace, native controls and responsive/resizable layouts. N
 - Home: prominent New Project and Blueprint Library actions, plus recent real generation records and actionable empty states.
 - Projects: generated project records backed by existing generation history; open the available output or inspect its exact result.
 - New Project: prominent action that opens the multi-step wizard (below), not a duplicate sidebar destination.
+- Color Palette Library imports an individual palette folder, searches metadata and colors, and previews swatches, stored images and documentation. Update replaces the selected package under its existing ID. Remove deletes it after confirmation. New Project shows compatible palettes and swatch previews in Options, with a default chooser when multiple are selected.
 - Blueprint Library: show one row per installed blueprint ID with its discovery metadata and latest version by default. Use the Version selector for older installed versions and their file inventory, export, comparison, and verification. Technical evidence stays in secondary details/CLI. Local use does not require certification or activation.
 - Setup Profiles: reusable non-secret setup metadata, open/save/export/delete with confirmation.
 - Generation History: filters, job details, result, diagnostic output, project location, copy exact command/provenance; show unavailable path rather than recreate.

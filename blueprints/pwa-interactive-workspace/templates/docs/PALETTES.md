@@ -1,14 +1,7 @@
-# Color scheme inventory
+# Color palettes
 
-Six schemes are embedded in `app/palettes.mjs`. `app/theme.mjs` maps their source tokens to shared workspace roles.
+The project contains its selected token definitions in `app/palette-bundle.json`. The bundle includes the designated default and source metadata. `app/theme.mjs` maps the common roles to CSS variables and applies any readable optional navigation pairs.
 
-| Scheme | Source |
-| --- | --- |
-| Open Foto Touch Default | Open Foto Touch `index.html`, originally unnamed. Preserves the root theme tokens and the header and primary-control colors used in the workspace adaptation. |
-| Forest Mint Dark | color-palettes `palettes/forest-mint-dark/tokens.json` |
-| Slate Blue Dark | color-palettes `palettes/slate-blue-dark/tokens.json` |
-| Slate Blue Light | color-palettes `palettes/slate-blue-light/tokens.json` |
-| Warm Coral Dark | color-palettes `palettes/warm-coral-dark/tokens.json` |
-| Warm Coral Light | color-palettes `palettes/warm-coral-light/tokens.json` |
+Without imported palettes the workspace uses its built-in default. One imported palette is applied automatically. When multiple palettes are included, open **Settings** to choose one. The selection persists in the workspace preference key scoped to the project and deployment directory. An unavailable choice falls back to the designated default.
 
-The first-launch default is Open Foto Touch Default. The two local sources were inventoried at `e730356bcf6d39309a15cc083df2b5dc0a6f70fc` and `30186759e99c4e273e63f2e6af4f297f23e01446`, respectively. Source token names and values remain available even when a token’s original role has no equivalent in the workspace. The runtime has no dependency on either source repository.
+The static build includes the bundle in its release inventory and derives initial manifest colors from the default. Changing the palette does not change manifest identity, the deployment directory, or storage ownership.

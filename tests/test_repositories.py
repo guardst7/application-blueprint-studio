@@ -36,7 +36,7 @@ class RepositoryTests(unittest.TestCase):
         self.db.restore(backup)
         self.assertEqual(repository.settings(), {"theme": "dark"})
         self.assertEqual(repository.profiles()[0]["name"], "project")
-        self.assertEqual(library.check()["schema_version"], 3)
+        self.assertEqual(library.check()["schema_version"], 4)
         with self.db.connect() as connection:
             self.assertEqual(connection.execute("PRAGMA foreign_keys").fetchone()[0], 1)
             self.assertEqual(connection.execute("PRAGMA journal_mode").fetchone()[0], "wal")
@@ -48,13 +48,14 @@ class RepositoryTests(unittest.TestCase):
         shutil.copytree(resource("migrations") / "blueprints", migrations)
         (migrations / "0002_blueprint_metadata.sql").unlink()
         (migrations / "0003_normalized_metadata_keywords.sql").unlink()
+        (migrations / "0004_color_palettes.sql").unlink()
         legacy = Database(self.root / "metadata", "blueprints", migration_root=migrations)
         legacy.initialize()
         with legacy.connect(write=True) as connection:
             connection.execute("INSERT INTO blueprints VALUES ('python-tkinter','2026-01-01T00:00:00Z')")
         migrated = Database(legacy.directory, "blueprints")
         report = migrated.migrate()
-        self.assertEqual(report["schema_version"], 3)
+        self.assertEqual(report["schema_version"], 4)
         self.assertTrue(Path(report["backup"]).is_file())
         metadata = MetadataRepository(migrated)
         original = metadata.get("python-tkinter")
@@ -82,6 +83,7 @@ class RepositoryTests(unittest.TestCase):
         migrations = self.root / "blueprint-migrations-v2"
         shutil.copytree(resource("migrations") / "blueprints", migrations)
         (migrations / "0003_normalized_metadata_keywords.sql").unlink()
+        (migrations / "0004_color_palettes.sql").unlink()
         old = Database(self.root / "populated", "blueprints", migration_root=migrations)
         old.initialize()
         with old.connect(write=True) as connection:

@@ -1,7 +1,7 @@
 export const recordStates = ['Planned', 'In progress', 'Complete'];
 export const exampleRecords = [
   { id: 'sample-layout', name: 'Review workspace layout', state: 'In progress', notes: 'Try the navigation and inspector toggles on a narrow screen.' },
-  { id: 'sample-colors', name: 'Choose a color scheme', state: 'Planned', notes: 'Open Settings to switch themes.' },
+  { id: 'sample-colors', name: 'Review workspace appearance', state: 'Planned', notes: 'Open Settings to adjust the workspace display.' },
   { id: 'sample-records', name: 'Explore record actions', state: 'Complete', notes: 'Create or edit a record and reload to see it persist.' },
 ];
 

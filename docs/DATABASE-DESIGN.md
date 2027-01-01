@@ -2,6 +2,8 @@
 SQLite is owner-selected; see ADR-001. Initial physical design supplied in db/migrations. Two databases have independent identities, migrations, ownership and restore procedures. Use standard sqlite3 and a dedicated repository layer; do not add ORM or second provider without demonstrated need.
 
 ## Physical ownership
+
+Blueprints schema v4 adds `color_palettes` (stable ID, canonical token JSON, package checksum and timestamps) and `color_palette_entries` (portable paths, modes and exact asset bytes). Entry rows cascade only when their parent palette is removed. Imports and replacements commit as a single transaction. The full database check validates token bytes, paths and package checksums. The existing migration command preserves a pre-v4 backup. Palette snapshots in existing projects and historical jobs have no database foreign key.
 | Database | Tables and ownership |
 |---|---|
 | application.db | schema_migrations; application_settings (JSON value); setup_profiles (portable setup JSON); generation_jobs (historical exact version/digest, resolved setup, paths, status/result); generation_events (bounded diagnostic events associated with job) |

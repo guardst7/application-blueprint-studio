@@ -3,6 +3,7 @@
 from html import unescape
 from importlib import import_module
 from pathlib import Path
+import socket
 import re
 from tempfile import TemporaryDirectory
 from threading import Thread
@@ -73,7 +74,7 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(self.client.post("/records/new", data={"csrf": token, "notes": "x" * 70_000}).status_code, 413)
 
     def test_waitress_serves_page_and_reports_port_conflict(self):
-        server = create_server(self.app, host="127.0.0.1", port=0, _map={}, asyncore_loop_timeout=0.1)
+        server = create_server(self.app, host="127.0.0.1", port=0, map={}, asyncore_loop_timeout=0.1)
         thread = Thread(target=server.run, daemon=True)
         thread.start()
         try:
@@ -82,10 +83,17 @@ class HttpTests(unittest.TestCase):
             with opener.open(f"http://127.0.0.1:{port}/", timeout=5) as response:
                 self.assertIn("waitress", response.headers["Server"].lower())
                 self.assertIn(b"No records yet", response.read())
-            with self.assertRaises(OSError):
-                create_server(self.app, host="127.0.0.1", port=port, _map={})
         finally:
             server.close()
             server.task_dispatcher.shutdown()
             thread.join(timeout=5)
         self.assertFalse(thread.is_alive())
+        # A Windows Waitress listener enables SO_REUSEADDR. Claim an exclusive
+        # listener so the second half tests a genuine, portable bind conflict.
+        with socket.socket() as occupied:
+            if hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                occupied.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+            occupied.bind(("127.0.0.1", 0))
+            occupied.listen()
+            with self.assertRaises(OSError):
+                create_server(self.app, host="127.0.0.1", port=occupied.getsockname()[1])

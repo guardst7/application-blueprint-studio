@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.3.2
+
+Use the common paired roles for imported actions and preserve the built-in palette's existing navigation and hover colors.
+
+## 1.3.1
+
+Check switched colors on a newly opened Data page in the generated native smoke workflow.
+
+## 1.3.0
+
+Apply the generated palette bundle. Projects with multiple imported palettes can switch palettes and persist the selection. Projects with zero or one use a fixed palette.
+
 ## 1.2.0
 
 Documented the numbered SQLite migration pattern and added a real rollback test. Added an opt-in Collections and Items example with a foreign-key picker, searchable and sortable lists, archive and restore, and filtered CSV export. The strict export check now identifies native hard-link host restrictions and reports the OS error.

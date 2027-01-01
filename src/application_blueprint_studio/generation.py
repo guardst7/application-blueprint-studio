@@ -17,6 +17,7 @@ from .domain import StudioError, canonical, digest, read_json
 from .filesystem import SOURCE_ROOT, checked_path, file_lock, no_replace, portable, unsafe_stat
 from .library import BlueprintRepository
 from .packages import MAX_ENTRIES, MAX_TOTAL, Entry, Package
+from .palettes import PaletteLibrary
 from .processes import clean_environment, platform_id, run, tool_path
 from .rendering import render
 from .repositories import ApplicationRepository
@@ -52,6 +53,7 @@ class Plan:
     prerequisites: tuple[dict, ...]
     git: Path | None
     host: str
+    palette_bundle: dict | None
 
     def describe(self) -> dict:
         """Return the CLI/GUI dry-run contract without touching disk."""
@@ -60,6 +62,7 @@ class Plan:
                 "destination": str(self.destination), "files": [item.describe() for item in self.outputs],
                 "checks": list(self.checks), "prerequisites": list(self.prerequisites), "host": self.host,
                 "git": self.setup["git"], "git_executable": str(self.git) if self.git else None,
+                **({"palette_bundle": self.palette_bundle} if self.palette_bundle is not None else {}),
                 "mandatory_features": self.package.manifest["mandatory_features"]}
 
 
@@ -96,7 +99,7 @@ def commands(package: Package, host: str, configured: dict[str, str], *, certifi
 
 
 def build_plan(setup: dict, package: Package, data: Path, configured: dict[str, str], *,
-               certification: bool = False) -> Plan:
+               certification: bool = False, palettes: PaletteLibrary | None = None) -> Plan:
     """Validate the selected package, metadata, output tree and host prerequisites without writes."""
     resolved = resolve_setup(setup, package.manifest, package.schema, package.digest)
     parent = checked_path(Path(resolved["repository_parent"]))
@@ -110,6 +113,15 @@ def build_plan(setup: dict, package: Package, data: Path, configured: dict[str, 
         raise StudioError(2, "project-overlap", "Choose a project destination outside ABS source and runtime data.")
     rules = {item["path"]: item for item in package.manifest["file_rules"]}
     outputs = {name.casefold(): Output(name, "metadata") for name in (".abs-provenance.json", ".abs-setup.json")}
+    capability = package.manifest.get("palette")
+    ids, default = resolved.get("palettes", []), resolved.get("default_palette")
+    bundle = None
+    if palettes and (capability or ids or default):
+        bundle = palettes.resolve(capability, ids, default)
+    elif ids or default:
+        raise StudioError(2, "palette-unavailable", "Palette selections require an installed palette library.")
+    elif capability:
+        bundle = {"default": None, "palettes": []}
     for entry in package.entries:
         if not entry.path.startswith("templates/"):
             continue
@@ -130,6 +142,15 @@ def build_plan(setup: dict, package: Package, data: Path, configured: dict[str, 
         _length(destination / path)
         _length(parent / (".abs-stage-" + "0" * 32) / PROJECT_DIR / path)
         outputs[key] = Output(path, "directory" if entry.content is None else rule.get("mode", "copy"), entry)
+    if capability:
+        path = "/".join(resolved["project"]["identifier"] if part == "__PROJECT_ID__" else part
+                        for part in capability["output"].split("/"))
+        key = portable(path)
+        if key in outputs:
+            raise StudioError(2, "output-collision", "Palette bundle output collides with another output.")
+        _length(destination / path)
+        _length(parent / (".abs-stage-" + "0" * 32) / PROJECT_DIR / path)
+        outputs[key] = Output(path, "palette")
     for item in outputs.values():
         parent_key, _, _ = item.path.rpartition("/")
         if parent_key:
@@ -140,14 +161,15 @@ def build_plan(setup: dict, package: Package, data: Path, configured: dict[str, 
     recipes, prerequisites = commands(package, host, configured, certification=certification)
     git = tool_path("git", configured.get("git")) if resolved["git"]["initialize"] else None
     return Plan(resolved, package, destination, tuple(sorted(outputs.values(), key=lambda item: item.path)),
-                recipes, prerequisites, git, host)
+                recipes, prerequisites, git, host, bundle)
 
 
 def provenance(plan: Plan) -> dict:
     """Build a portable provenance record independent of destination and time."""
     return {"contract_version": 1, "blueprint_id": plan.setup["blueprint_id"],
             "blueprint_version": plan.setup["blueprint_version"], "digest": plan.package.digest,
-            "project": plan.setup["project"], "options": plan.setup["options"], "targets": plan.setup["targets"]}
+            "project": plan.setup["project"], "options": plan.setup["options"], "targets": plan.setup["targets"],
+            **({"palette_bundle": plan.palette_bundle} if plan.palette_bundle is not None else {})}
 
 
 def materialize(plan: Plan, project: Path, cancel: Event) -> list[dict]:
@@ -167,6 +189,8 @@ def materialize(plan: Plan, project: Path, cancel: Event) -> list[dict]:
             raw = item.source.content
         elif item.action == "render":
             raw = render(item.source.content, item.path, plan.setup)
+        elif item.action == "palette":
+            raw = canonical(plan.palette_bundle) + b"\n"
         elif item.path == ".abs-provenance.json":
             raw = canonical(provenance(plan)) + b"\n"
         else:
@@ -309,16 +333,18 @@ def prepare_git(plan: Plan, project: Path, workspace: Path, cancel: Event) -> No
 class Generator:
     """Generate exact pinned projects and reconcile interrupted publication."""
 
-    def __init__(self, application: ApplicationRepository, library: BlueprintRepository) -> None:
+    def __init__(self, application: ApplicationRepository, library: BlueprintRepository,
+                 palettes: PaletteLibrary | None = None) -> None:
         self.application = application
         self.library = library
+        self.palettes = palettes
 
     def plan(self, setup: dict) -> Plan:
         """Resolve the latest installed or explicitly requested version and plan without mutation."""
         setup_contract(setup)
         _, package = self.library.snapshot(setup["blueprint_id"], setup.get("blueprint_version"), latest=True)
         configured = self.application.settings().get("tool_paths", {})
-        return build_plan(setup, package, self.application.database.directory, configured)
+        return build_plan(setup, package, self.application.database.directory, configured, palettes=self.palettes)
 
     @staticmethod
     def mark(stage: Path, marker: dict) -> None:

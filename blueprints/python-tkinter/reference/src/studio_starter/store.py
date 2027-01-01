@@ -226,15 +226,13 @@ class Store:
                 raise DataError("The selected record no longer exists.")
 
     def theme(self) -> str:
-        """Read the persisted theme, falling back to the system preference."""
+        """Read the saved palette ID or legacy theme preference."""
         with self.connection() as connection:
             row = connection.execute("SELECT value FROM preferences WHERE key='theme'").fetchone()
-            return row[0] if row and row[0] in THEMES else "system"
+            return row[0] if row else "system"
 
     def set_theme(self, value: str) -> None:
-        """Persist a validated theme selection."""
-        if value not in THEMES:
-            raise DataError("Choose System, Light or Dark.")
+        """Persist a palette ID selected by the application."""
         with self.connection() as connection:
             connection.execute("INSERT INTO preferences VALUES ('theme',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (value,))
 

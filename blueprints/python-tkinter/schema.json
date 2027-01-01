@@ -6,7 +6,8 @@
       "type": "string",
       "enum": ["system", "light", "dark"],
       "default": "system",
-      "description": "Theme preference saved when the application first opens."
+      "deprecated": true,
+      "description": "Accepted for compatibility with older setups. Appearance now comes from the project palette configuration."
     },
     "include_demo_data": {
       "type": "boolean",

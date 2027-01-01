@@ -6,6 +6,11 @@ The project owner is the decision-making authority. Follow REQUIREMENTS.md and D
 ## Approved initial scope
 Build ABS (Python, Tkinter/ttk, SQLite; Windows and Linux; GUI plus headless CLI), its independent generation engine, library management and one complete Python Tkinter/ttk desktop blueprint. The PWA and all other frameworks are backlog only. No AI provider, MCP server, cloud service, authentication system, distributed workflow, updater, plugin marketplace, deduplication or application-template self-hosting in release 1. The application is never generated from, imports code from, or installs dependencies of a blueprint into its own environment.
 
+## PWA blueprint authoring
+Before creating or modifying a PWA blueprint, read and follow the [PWA blueprint authoring standard](docs/blueprint-development/BLUEPRINT-DEVELOPER-GUIDE.md#pwa-blueprint-authoring-standard).
+
+Before creating or modifying a UI-capable blueprint, follow the [palette authoring standard](docs/blueprint-development/PALETTE-AUTHORING-STANDARD.md).
+
 ## Engineering discipline
 - Inspect the actual working tree and existing Git state before making changes. Never destroy unrelated user modifications. No automatic remote, push, merge, rebase, force, broad reset or deletion; require separate owner authorization.
 - Establish an independent local repository if absent and confirm the intended directory and branch; record baseline. Use an isolated feature branch where allowed. Commit coherent, tested chunks; do not modify existing history. Keep generated projects outside ABS source.

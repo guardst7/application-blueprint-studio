@@ -7,31 +7,15 @@ from dataclasses import dataclass
 import tkinter as tk
 from tkinter import font, ttk
 
-XS, SM, MD, LG, XL = 4, 8, 12, 16, 24
-PREFERENCES = {"System": "system", "Light": "light", "Dark": "dark"}
+from .palette import Palettes
 
-PALETTES = {
-    "light": {
-        "canvas": "#f2f5f8", "panel": "#ffffff", "nav": "#e7edf3",
-        "text": "#142437", "muted": "#485d73", "border": "#8094a8",
-        "line": "#cbd6e1", "accent": "#00645f", "on_accent": "#ffffff",
-        "hover": "#e5edf5", "selected": "#d4eae7", "focus": "#104fb3",
-        "error": "#a42338", "on_error": "#ffffff",
-    },
-    "dark": {
-        "canvas": "#141e2a", "panel": "#1e2b3a", "nav": "#192635",
-        "text": "#eef4fb", "muted": "#b9c8d8", "border": "#8498af",
-        "line": "#3f5268", "accent": "#89e1d3", "on_accent": "#0b2624",
-        "hover": "#32455a", "selected": "#274d4d", "focus": "#a6c7ff",
-        "error": "#ffadba", "on_error": "#42131a",
-    },
-}
+XS, SM, MD, LG, XL = 4, 8, 12, 16, 24
 
 
 class Theme:
     """Own a root's named fonts, ttk styles and palette for classic Tk widgets."""
 
-    def __init__(self, root: tk.Tk, preference: str) -> None:
+    def __init__(self, root: tk.Tk, preference: str | None) -> None:
         self.root = root
         self.style = ttk.Style(root)
         default = font.nametofont("TkDefaultFont", root)
@@ -41,22 +25,14 @@ class Theme:
         self.heading = font.Font(root=root, family=family, size=size + 11, weight="bold")
         self.section = font.Font(root=root, family=family, size=size + 1, weight="bold")
         self.metric = font.Font(root=root, family=family, size=size + 13, weight="bold")
+        self.palettes = Palettes()
         self._texts: set[tk.Text] = set()
         self.apply(preference)
 
-    def _system_scheme(self) -> str:
-        # Tk 8.6 exposes native window colors on Windows, but no portable
-        # desktop theme API. Evaluate Tk's available color when applying System.
-        if self.root.tk.call("tk", "windowingsystem") == "win32":
-            red, green, blue = self.root.winfo_rgb("SystemWindow")
-            if (0.2126 * red + 0.7152 * green + 0.0722 * blue) < 32768:
-                return "dark"
-        return "light"
-
-    def apply(self, preference: str) -> None:
-        """Apply a stored preference immediately, including to existing Text widgets."""
-        self.scheme = self._system_scheme() if preference == "system" else preference
-        p = self.palette = PALETTES[self.scheme]
+    def apply(self, preference: str | None) -> None:
+        """Apply the resolved palette immediately, including to existing Text widgets."""
+        self.selected = self.palettes.resolve(preference)
+        p = self.palette = self.palettes.colors(preference)
         s = self.style
         s.theme_use("clam")
         self.root.configure(background=p["canvas"])
@@ -76,7 +52,7 @@ class Theme:
         s.configure("PanelMuted.TLabel", foreground=p["muted"], background=p["panel"])
         s.configure("Metric.TLabel", background=p["panel"], font=self.metric)
         s.configure("Field.TLabel", font=self.section)
-        s.configure("Error.TLabel", foreground=p["error"])
+        s.configure("Error.TLabel", foreground=p["text"])
         s.configure("TButton", padding=(MD, SM), background=p["panel"], bordercolor=p["border"])
         s.configure("Primary.TButton", background=p["accent"], foreground=p["on_accent"], bordercolor=p["accent"])
         s.configure("Danger.TButton", background=p["error"], foreground=p["on_error"], bordercolor=p["error"])
@@ -84,13 +60,13 @@ class Theme:
         s.configure("Current.Nav.TButton", background=p["selected"], bordercolor=p["accent"], font=self.section)
         for name, normal, hover, ink in (
             ("TButton", p["panel"], p["hover"], p["text"]),
-            ("Primary.TButton", p["accent"], p["selected"], p["on_accent"]),
-            ("Danger.TButton", p["error"], p["hover"], p["on_error"]),
+            ("Primary.TButton", p["accent"], p["accent_hover"], p["on_accent"]),
+            ("Danger.TButton", p["error"], p["error"], p["on_error"]),
             ("Nav.TButton", p["nav"], p["hover"], p["text"]),
             ("Current.Nav.TButton", p["selected"], p["hover"], p["text"]),
         ):
-            s.map(name, background=[("disabled", p["nav"]), ("pressed", p["selected"]), ("active", hover), ("!active", normal)],
-                  foreground=[("disabled", p["muted"]), ("pressed", p["text"]), ("active", p["text"]), ("!active", ink)],
+            s.map(name, background=[("disabled", p["nav"]), ("pressed", hover), ("active", hover), ("!active", normal)],
+                  foreground=[("disabled", p["muted"]), ("pressed", ink), ("active", ink), ("!active", ink)],
                   bordercolor=[("focus", p["focus"])])
         for name in ("TEntry", "TCombobox"):
             s.configure(name, padding=SM, fieldbackground=p["panel"], insertcolor=p["text"], bordercolor=p["border"])
@@ -103,8 +79,8 @@ class Theme:
         self.root.option_add("*TCombobox*Listbox.selectForeground", p["on_accent"])
         s.configure("Treeview", rowheight=self.body.metrics("linespace") + 2 * SM,
                     background=p["panel"], fieldbackground=p["panel"], bordercolor=p["border"])
-        s.map("Treeview", foreground=[("selected", p["on_accent"])],
-              background=[("selected", p["accent"])], bordercolor=[("focus", p["focus"])])
+        s.map("Treeview", foreground=[("selected", p["text"])],
+              background=[("selected", p["selected"])], bordercolor=[("focus", p["focus"])])
         s.configure("Treeview.Heading", background=p["nav"], foreground=p["text"], font=self.section, padding=SM)
         s.map("Treeview.Heading", background=[("active", p["nav"])])
         s.configure("TScrollbar", background=p["hover"], bordercolor=p["line"])
@@ -115,7 +91,7 @@ class Theme:
     def _paint_text(self, widget: tk.Text) -> None:
         p = self.palette
         widget.configure(background=p["panel"], foreground=p["text"], insertbackground=p["text"],
-                         selectbackground=p["accent"], selectforeground=p["on_accent"],
+                         selectbackground=p["selected"], selectforeground=p["text"],
                          highlightbackground=p["border"], highlightcolor=p["focus"])
 
     def text(self, parent: tk.Misc, *, height: int = 6, name: str = "text_area") -> tuple[ttk.Frame, tk.Text]:

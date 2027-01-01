@@ -2,6 +2,8 @@
 
 The authoritative acceptance criteria are in [Testing](TESTING.md) and the [blueprint acceptance checklist](blueprint-development/BLUEPRINT-ACCEPTANCE-CHECKLIST.md). This document records observed results and outstanding native checks for the implementation branch.
 
+The [unified palette integration record](../TASK.md#unified-color-palette-integration) covers the palette library upgrade and the current Tkinter, Web and PWA package releases. The focused runtime matrix generates each blueprint with zero, one and multiple palettes and validates the generated applications on the available host.
+
 ## Windows evidence
 
 Windows 11 AMD64, Python 3.13.3, Tcl/Tk 8.6.15, SQLite 3.49.1 and PyInstaller 6.16.0 were used for the native checks.

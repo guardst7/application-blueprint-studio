@@ -12,5 +12,6 @@ For each item, record PASS/FAIL/BLOCKED/NOT APPLICABLE (only when justified and 
 - [ ] Required functionality independently exercised; no placeholder/no-op controls; successful restart and data persistence.
 - [ ] Missing SDK/blocked check, invalid options, dependency incompatibility, timeout and cancellation failures honest and recoverable.
 - [ ] Generated app works after ABS/library removed; generated data separate; no runtime dependence.
+- [ ] Applicable UI blueprints pass the [palette authoring verification](PALETTE-AUTHORING-STANDARD.md#verification).
 - [ ] Existing ABS and other blueprint regression tests pass. App starts with all installed blueprints absent/invalid.
 - [ ] Per-platform verification evidence tied to exact hash/policy, owner certification authorization, separate activation. Release notes and verified archive ready.

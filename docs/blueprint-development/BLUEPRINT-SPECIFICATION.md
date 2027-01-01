@@ -80,3 +80,7 @@ Directory export retains regular file bytes, hidden files, explicit directories 
 
 ## Evolution
 Schema IDs and contract versions are independent of blueprint version and database schema. Ordinary addition must not change core or GUI. New contract capabilities may need an explicit approved engine/contract change with compatibility tests, migration plan and docs. Do not hide framework special cases in renderer. See developer guide/checklist.
+
+## Palette capability
+
+A UI-capable blueprint declares palette compatibility and its generated JSON output in the manifest. See the [palette authoring standard](PALETTE-AUTHORING-STANDARD.md).

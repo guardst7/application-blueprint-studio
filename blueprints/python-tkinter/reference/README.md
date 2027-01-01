@@ -18,7 +18,7 @@ python scripts/headless_check.py
 python scripts/smoke_gui.py
 ```
 
-Open **Data** to create, view, edit, search and delete records or exchange JSON. Choose **Settings** to persist a theme. **Diagnostics** displays recent application events and the runtime versions. Use Alt+1 through Alt+5 to navigate, F6 to switch between the page and navigation, Ctrl+F to search, Ctrl+N to create a record, and Ctrl+Q to exit. In a form, Ctrl+Enter saves and Escape cancels. The About screen displays the project's configured name, version, author and license.
+Open **Data** to create, view, edit, search and delete records or exchange JSON. When the project includes multiple palettes, choose **Settings** to switch and save a palette. **Diagnostics** displays recent application events and the runtime versions. Use Alt+1 through Alt+5 to navigate, F6 to switch between the page and navigation, Ctrl+F to search, Ctrl+N to create a record, and Ctrl+Q to exit. In a form, Ctrl+Enter saves and Escape cancels. The About screen displays the project's configured name, version, author and license.
 
 See the [UI design guide](docs/UI-DESIGN.md) to change the sample's pages, fields, tables and appearance.
 

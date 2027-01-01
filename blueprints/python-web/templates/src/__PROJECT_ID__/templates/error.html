@@ -1,17 +1,18 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en"{% if palette_bundle.palettes | length > 1 %} data-app="{{ app_identifier }}" data-default-palette="{{ palette_bundle.default }}" data-palettes="{{ palette_bundle.palettes | map(attribute='id') | join(' ') }}"{% endif %}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{{ title }}</title>
-  <link rel="stylesheet" href="/static/app.css">
-  <script defer src="/static/theme.js"></script>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  {% if palette_bundle.palettes %}<link rel="stylesheet" href="{{ url_for('palette_styles') }}">{% endif %}
+  {% if palette_bundle.palettes | length > 1 %}<script defer src="{{ url_for('static', filename='theme.js') }}"></script>{% endif %}
 </head>
 <body>
   <main class="frame main">
     <h1>{{ title }}</h1>
     <p class="lede">{{ message }}</p>
-    <a class="button" href="/">Back to records</a>
+    <a class="button" href="{{ url_for('records.index') }}">Back to records</a>
   </main>
 </body>
 </html>

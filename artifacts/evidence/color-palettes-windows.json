@@ -1,0 +1,116 @@
+{
+  "python-tkinter": {
+    "zero": {
+      "digest": "6f2c87bcdc6386a6e676438139ed983353e7ab72ef6b7702e2df11ac00d03a97",
+      "generation": "passed",
+      "native": "passed"
+    },
+    "single": {
+      "digest": "6f2c87bcdc6386a6e676438139ed983353e7ab72ef6b7702e2df11ac00d03a97",
+      "generation": "passed",
+      "native": "passed"
+    },
+    "multi": {
+      "digest": "6f2c87bcdc6386a6e676438139ed983353e7ab72ef6b7702e2df11ac00d03a97",
+      "generation": "passed",
+      "native": "passed",
+      "standalone": "passed"
+    }
+  },
+  "python-web": {
+    "zero": {
+      "digest": "bbb8f79abb67a06aee532cf0af8ce5fd8e76154d744e2967ea314624a246616e",
+      "generation": "passed",
+      "flask": "passed"
+    },
+    "single": {
+      "digest": "bbb8f79abb67a06aee532cf0af8ce5fd8e76154d744e2967ea314624a246616e",
+      "generation": "passed",
+      "flask": "passed"
+    },
+    "multi": {
+      "digest": "bbb8f79abb67a06aee532cf0af8ce5fd8e76154d744e2967ea314624a246616e",
+      "generation": "passed",
+      "flask": "passed"
+    }
+  },
+  "pwa-interactive-workspace": {
+    "zero": {
+      "digest": "c8002acb0777fbe61b5d2ba73aa79a661e691a703f62512f4de75082593d233d",
+      "generation": "passed",
+      "static_build": "passed"
+    },
+    "single": {
+      "digest": "c8002acb0777fbe61b5d2ba73aa79a661e691a703f62512f4de75082593d233d",
+      "generation": "passed",
+      "static_build": "passed"
+    },
+    "multi": {
+      "digest": "c8002acb0777fbe61b5d2ba73aa79a661e691a703f62512f4de75082593d233d",
+      "generation": "passed",
+      "static_build": "passed"
+    }
+  },
+  "browser": {
+    "browser": "Chrome/160.0.8195.45",
+    "web": {
+      "zero": [
+        "rgb(245, 247, 250)",
+        "rgb(23, 37, 51)",
+        "rgb(7, 93, 85)",
+        "rgb(255, 255, 255)"
+      ],
+      "single": [
+        "rgb(16, 26, 24)",
+        "rgb(240, 242, 233)",
+        "rgb(184, 232, 201)",
+        "rgb(21, 39, 28)"
+      ],
+      "default": [
+        "rgb(247, 235, 228)",
+        "rgb(56, 34, 28)",
+        "rgb(152, 61, 44)",
+        "rgb(255, 249, 244)"
+      ],
+      "switched": [
+        "rgb(16, 26, 24)",
+        "rgb(240, 242, 233)",
+        "rgb(184, 232, 201)",
+        "rgb(21, 39, 28)"
+      ],
+      "persisted": true,
+      "siblingMountIsolated": true,
+      "unavailableFallsBack": true
+    },
+    "pwa": {
+      "zero": [
+        "rgb(16, 20, 24)",
+        "rgb(230, 237, 242)",
+        "rgb(183, 127, 61)",
+        "rgb(24, 20, 15)"
+      ],
+      "single": [
+        "rgb(16, 26, 24)",
+        "rgb(240, 242, 233)",
+        "rgb(184, 232, 201)",
+        "rgb(21, 39, 28)"
+      ],
+      "default": [
+        "rgb(247, 235, 228)",
+        "rgb(56, 34, 28)",
+        "rgb(152, 61, 44)",
+        "rgb(255, 249, 244)"
+      ],
+      "switched": [
+        "rgb(16, 26, 24)",
+        "rgb(240, 242, 233)",
+        "rgb(184, 232, 201)",
+        "rgb(21, 39, 28)"
+      ],
+      "persisted": true,
+      "siblingMountIsolated": true,
+      "unavailableFallsBack": true,
+      "offlinePaletteReload": true
+    }
+  }
+}

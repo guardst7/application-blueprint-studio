@@ -25,6 +25,7 @@ Create a deterministic, local-first system that produces functional, consistent 
 | FR-14 | Discover additional blueprint types from their declarative manifest and schema, not hard-coded GUI/CLI choices. Provide extension guide, example, schema, checklist, reusable prompt and automated contract checks. |
 | FR-15 | Initial blueprint contains a functional desktop shell, navigation, themes, persistent settings, SQLite data and migrations, logging and error handling, About/diagnostics, reusable components, import/export infrastructure, tests, documentation, packaging scripts and governance docs. See blueprint guide for concrete behavior. |
 | FR-16 | Build and distribute ABS from source and standalone packages independently of templates. Package distribution is platform-specific. No separate database service. |
+| FR-17 | Import, inspect, search, replace and remove individual color palettes through the GUI and CLI. Store complete packages in the blueprint library. Generate with zero, one or multiple compatible palettes, including an explicit default and persisted runtime switching for multiple selections. Generated projects contain their own palette definitions. |
 
 ## Nonfunctional requirements
 | ID | Requirement |

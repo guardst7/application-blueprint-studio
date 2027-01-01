@@ -41,6 +41,29 @@ The command examples below use the installed `abs-studio` name for brevity. In a
 
 ## 3. Prepare and plan the setup
 
+### Color palettes
+
+Use the Color Palette Library in the sidebar or the CLI to prepare an individual package. Place global options before the command.
+
+```text
+abs-studio palette import --source C:/Repos/color-palettes/palettes/forest-mint-dark
+abs-studio --json palette list
+abs-studio --json palette search --query "Chordroom #B8E8C9"
+abs-studio --json palette show --id forest-mint-dark
+abs-studio palette update --id forest-mint-dark --source C:/PaletteWork/updated-mint
+abs-studio palette remove --id forest-mint-dark --confirm
+```
+
+For generation, use installed IDs. With no palette options the project uses the blueprint default. Change the project destination between create commands. Repeat `--palette` for multiple selections and use `--default-palette` to choose their startup default.
+
+```text
+abs-studio --json project plan --config setup.json --palette forest-mint-dark
+abs-studio project create --config setup.json --palette forest-mint-dark --allow-execute
+abs-studio project create --config setup-multi.json --palette forest-mint-dark --palette warm-coral-light --default-palette warm-coral-light --allow-execute
+```
+
+Setups can also store `"palettes": ["forest-mint-dark", "warm-coral-light"]` and `"default_palette": "warm-coral-light"`. Providing `--palette` replaces the setup's selection and clears its stored default unless the CLI also supplies one. A default supplied alone applies to the selection in the setup. Color definitions and IDs are included in generated provenance. Multi-palette projects remember a runtime choice locally.
+
 Create a setup JSON using [the project setup schema](schemas/project-setup-v1.schema.json). Set `repository_parent` to the confirmed repository parent and `blueprint_id` to the chosen blueprint. When a specific version is requested, set `blueprint_version` and use the corresponding `expected_digest` to pin its content. When the version is omitted, Studio selects the highest installed version by numeric order, as in New Project. Use the pinned setup returned by the plan to generate the version you reviewed. Set the project's name, slug, Python identifier, targets, options, and Git behavior. Keep the setup file outside Studio source and outside the generated project.
 
 Run a write-free plan:

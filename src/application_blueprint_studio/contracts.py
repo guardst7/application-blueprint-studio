@@ -20,7 +20,7 @@ DRAFT = "https://json-schema.org/draft/2020-12/schema"
 PLATFORMS = {"windows", "linux"}
 POLICY = "1"
 SCHEMA_TYPES = {"object", "string", "integer", "number", "boolean", "array"}
-ANNOTATIONS = {"title", "description", "default"}
+ANNOTATIONS = {"title", "description", "default", "deprecated"}
 OPTION_KEY = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
 SECRET_KEY = re.compile(r"password|secret|credential|api[-_]?key|access[-_]?token|private[-_]?key", re.I)
 VERSION = re.compile(r"(?:0|[1-9][0-9]{0,31})\.(?:0|[1-9][0-9]{0,31})\.(?:0|[1-9][0-9]{0,31})\Z")
@@ -198,4 +198,6 @@ def resolve_setup(setup: dict, manifest: dict, schema: dict, expected: str) -> d
     result["expected_digest"] = expected
     result["options"] = defaults(schema, result["options"])
     validate(schema, result["options"], section="options")
+    if "palettes" in result:
+        result["palettes"].sort()
     return result

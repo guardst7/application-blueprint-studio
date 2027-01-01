@@ -7,7 +7,7 @@ from secrets import token_hex
 import sqlite3
 
 from flask import Flask, Response, abort, render_template, request, session
-from werkzeug.exceptions import HTTPException
+from werkzeug.exceptions import HTTPException, SecurityError
 
 from . import config
 from .config import Settings
@@ -16,6 +16,7 @@ from .domain import MissingRecord
 from .repository import Records
 from .routes import record_routes
 from .service import RecordService
+from .theme import load_theme
 
 MESSAGES = {
     400: ("Invalid request", "Reload the page and try the action again."),
@@ -46,7 +47,13 @@ def create_app(settings: Settings | None = None, *, log_to_disk: bool = True) ->
         MAX_CONTENT_LENGTH=64 * 1024, MAX_FORM_MEMORY_SIZE=64 * 1024, MAX_FORM_PARTS=16,
         PROPAGATE_EXCEPTIONS=False,
     )
-    app.jinja_env.globals.update(app_name=config.NAME, app_description=config.DESCRIPTION, csrf_token=_csrf_token)
+    bundle, palette_css = load_theme()
+    app.jinja_env.globals.update(app_name=config.NAME, app_description=config.DESCRIPTION, csrf_token=_csrf_token,
+                                 palette_bundle=bundle, app_identifier=config.IDENTIFIER)
+
+    @app.get("/palette.css")
+    def palette_styles() -> Response:
+        return Response(palette_css, mimetype="text/css")
     if log_to_disk:
         _log_to_disk(app, settings)
     app.register_blueprint(record_routes(RecordService(Records(settings.database))))
@@ -81,6 +88,11 @@ def create_app(settings: Settings | None = None, *, log_to_disk: bool = True) ->
     @app.errorhandler(HTTPException)
     def http_error(error: HTTPException) -> Response:
         return error_page(error.code or 500, error.get_response())
+
+    @app.errorhandler(SecurityError)
+    def invalid_host(_error: SecurityError) -> Response:
+        # Flask cannot bind URLs for an untrusted host, so this error has no asset links.
+        return Response("Invalid request.\n", status=400, mimetype="text/plain")
 
     @app.errorhandler(MissingRecord)
     def missing_record(_error: MissingRecord) -> Response:

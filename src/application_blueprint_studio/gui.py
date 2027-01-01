@@ -18,10 +18,11 @@ from .application import Studio
 from .domain import StudioError, canonical
 from .filesystem import checked_path, write_new
 from .gui_library import LibraryView
+from .gui_palettes import PaletteView
 from .processes import tool_path
 from .wizard import Wizard, config_command
 
-NAVIGATION = ("Home", "Projects", "Blueprint Library", "Settings", "Help")
+NAVIGATION = ("Home", "Projects", "Blueprint Library", "Color Palette Library", "Settings", "Help")
 HEADING = "Application Blueprint Studio"
 
 
@@ -124,6 +125,8 @@ class Desktop:
         self.clear(page)
         if page == "Blueprint Library":
             self.library_view = LibraryView(self)
+        elif page == "Color Palette Library":
+            self.palette_view = PaletteView(self)
         else:
             {"Home": self.overview, "Projects": self.projects, "Blueprint Library": lambda: LibraryView(self),
              "Generation History": self.history,

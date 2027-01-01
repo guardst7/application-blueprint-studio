@@ -1,5 +1,25 @@
 # Handoff
 
+## Windows repository file access
+
+Three older blueprint ZIPs had a private Windows ACL from the export workspace. Their files now inherit permissions from `artifacts/blueprints`, and new Windows exports inherit from their destination. As `seant`, all 83 present files were readable and `git add -A` staged all 84 changed paths in temporary Git storage. The real index was preserved. See the [verification record](TASK.md#windows-repository-file-access).
+
+## Unified color palette integration
+
+Checkout `db/blueprints.db` is on schema 4 with five palettes. New Project and unpinned CLI setups select Python Tkinter Desktop 1.3.2, Python Web Application 1.1.1 and PWA Interactive Workspace 1.1.0. The older sealed snapshots remain. The Windows runtime matrix passed all three palette configurations. Native Linux remains unverified. Read the [palette authoring standard](docs/blueprint-development/PALETTE-AUTHORING-STANDARD.md), [CLI examples](docs/PROJECT-GENERATION-GUIDE.md#color-palettes), and the verification status in [TASK.md](TASK.md#unified-color-palette-integration).
+
+## PWA blueprint authoring standard
+
+For new or modified PWA blueprints, start with the [PWA blueprint authoring standard](docs/blueprint-development/BLUEPRINT-DEVELOPER-GUIDE.md#pwa-blueprint-authoring-standard) linked from `AGENTS.md`. It includes the 1.0.2 example, migration steps, and a verification checklist.
+
+## PWA manifest identity 1.0.2
+
+PWA Interactive Workspace 1.0.2 introduced a stable manifest ID from the generated project slug and deployment directory. Builds default to `/<slug>/`. For an existing installation at the domain root or a different repository path, pass its canonical directory to `node build/build.mjs` to preserve the installation identity. See the [deployment instructions](blueprints/pwa-interactive-workspace/templates/docs/OPERATIONS.md) and [verification record](TASK.md#pwa-manifest-identity-102).
+
+## Generated PWA isolation in Brave
+
+PWA Interactive Workspace 1.0.1 generated two independently installable apps at sibling repository paths on one origin. Brave verified distinct identities, scopes, standalone windows, isolated release cleanup and offline relaunch. The setup name and slug drive install metadata. The canonical deployment URL and slug must stay fixed across updates because the manifest identity is the resolved start URL. Version 1.0.1 was the highest installed version for that run. See [TASK.md](TASK.md#generated-pwa-isolation-in-brave) for the library records, browser evidence and regression results.
+
 ## Blueprint version visibility and metadata correction
 
 The Blueprint Library lists each installed blueprint once. Use **Version** to inspect or export an older snapshot. In **New Project**, choosing a blueprint refreshes its versions and defaults to the highest numeric version. CLI setups can omit `blueprint_version` for the same default or pin a specific version and digest. The CLI inventory still lists every installed version. See the [desktop workflow](docs/GUI-DESIGN.md) and [CLI contract](docs/CLI-SPECIFICATION.md).

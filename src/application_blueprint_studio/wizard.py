@@ -13,6 +13,8 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 from .contracts import POLICY, defaults, option_node, setup_contract, validate
 from .domain import StudioError, canonical, read_json
 from .filesystem import checked_path, write_new
+from .gui_palettes import swatches
+from .palettes import incompatibility
 
 
 PROJECT_FIELDS = ("name", "slug", "identifier", "version", "author", "description", "license")
@@ -37,8 +39,13 @@ class OptionForm:
     def __init__(self, frame: ttk.Frame, schema: dict, values: dict, *, root: dict | None = None) -> None:
         self.root = schema if root is None else root
         self.fields = {}
+        self.deprecated = {}
         for key, original in schema.get("properties", {}).items():
             rule = option_node(original, self.root)
+            if rule.get("deprecated"):
+                if key in values:
+                    self.deprecated[key] = values[key]
+                continue
             group = ttk.Frame(frame)
             group.pack(fill="x", pady=(0, 7))
             present = key in values or "default" in rule
@@ -114,7 +121,7 @@ class OptionForm:
 
     def read(self) -> dict:
         """Return selected options only, leaving validation and defaults to core services."""
-        return {key: read() for key, (included, read) in self.fields.items() if included.get()}
+        return {**self.deprecated, **{key: read() for key, (included, read) in self.fields.items() if included.get()}}
 
 
 class Wizard:
@@ -195,18 +202,27 @@ class Wizard:
 
     def choose(self, row: dict) -> None:
         """Pin one selected version and open its common project fields."""
-        def ready(selected):
+        def ready(result):
+            selected, self.palette_rows = result
             if self.app.current != "New Project":
                 return
             if (self.draft.get("blueprint_id"), self.draft.get("blueprint_version")) != (selected["blueprint_id"], selected["version"]):
                 self.draft["options"] = {}
                 self.draft["targets"] = list(selected["manifest"]["target_platforms"])
+                self.draft.pop("palettes", None)
+                self.draft.pop("default_palette", None)
             self.selected = selected
             self.draft.update(blueprint_id=selected["blueprint_id"], blueprint_version=selected["version"], expected_digest=selected["digest"])
             self.step = 1
             self.show()
 
-        self.app.work("Reading blueprint schema", lambda: self.studio.library.describe(row["blueprint_id"], row["version"]), ready)
+        self.app.work("Reading blueprint schema", lambda: self._blueprint_options(row["blueprint_id"], row["version"]), ready)
+
+    def _blueprint_options(self, key: str, version: str | None) -> tuple[dict, list[dict]]:
+        selected = self.studio.library.describe(key, version, latest=True)
+        capability = selected["manifest"].get("palette")
+        rows = self.studio.palettes.list() if capability else []
+        return selected, [row for row in rows if not incompatibility(capability, row["tokens"])]
 
     def project(self, frame: ttk.Frame) -> None:
         """Gather portable project metadata and the owner-approved parent path."""
@@ -269,12 +285,53 @@ class Wizard:
         controls = self.app.scroll_form(frame)
         schema = self.selected["schema"]
         self.form = OptionForm(controls, schema, defaults(schema, self.draft["options"]))
+        if manifest.get("palette"):
+            self.palette_options(controls)
         self.git = {field: tk.BooleanVar(frame, value=value) for field, value in self.draft["git"].items()}
         ttk.Checkbutton(frame, text="Initialize local Git repository", variable=self.git["initialize"]).pack(anchor="w", pady=(6, 0))
         ttk.Checkbutton(frame, text="Create initial commit", variable=self.git["initial_commit"]).pack(anchor="w")
         self.field_error = ttk.Label(frame, text="", wraplength=650)
         self.field_error.pack(anchor="w")
         ttk.Button(frame, text="Review plan", command=self._plan).pack(anchor="e")
+
+    def palette_options(self, frame: ttk.Frame) -> None:
+        """Show compatible choices, token previews, and a default picker for multiple selections."""
+        ttk.Label(frame, text="Color palettes", style="Heading.TLabel").pack(anchor="w", pady=(8, 0))
+        ttk.Label(frame, text="Leave all unchecked to use the blueprint default.").pack(anchor="w")
+        self.palette_choices = {}
+        saved = self.draft.get("palettes", [])
+        rows = {row["palette_id"]: row["tokens"] for row in self.palette_rows}
+        for palette_id in dict.fromkeys([*saved, *rows]):
+            tokens = rows.get(palette_id)
+            row = ttk.Frame(frame)
+            row.pack(fill="x")
+            state = tk.BooleanVar(row, value=palette_id in saved)
+            self.palette_choices[palette_id] = state
+            ttk.Checkbutton(row, variable=state, command=self._palette_defaults,
+                            text=f"{tokens['name']} ({palette_id})" if tokens else f"{palette_id} (unavailable)").pack(side="left")
+            if tokens:
+                preview = ttk.Frame(row)
+                preview.pack(side="right")
+                swatches(preview, {role: tokens["colors"][role] for role in ("background", "surface", "primary", "text")
+                                   if role in tokens["colors"]}, labels=False)
+        if not self.palette_choices:
+            ttk.Label(frame, text="No compatible palettes are installed.").pack(anchor="w")
+        self.palette_default = tk.StringVar(frame, value=self.draft.get("default_palette", ""))
+        self.palette_default_row = ttk.Frame(frame)
+        ttk.Label(self.palette_default_row, text="Default palette").pack(side="left", padx=(0, 8))
+        self.palette_menu = ttk.Combobox(self.palette_default_row, state="readonly", textvariable=self.palette_default)
+        self.palette_menu.pack(side="left", fill="x", expand=True)
+        self._palette_defaults()
+
+    def _palette_defaults(self) -> None:
+        selected = [key for key, state in self.palette_choices.items() if state.get()]
+        self.palette_menu.configure(values=selected)
+        if len(selected) > 1:
+            if self.palette_default.get() not in selected:
+                self.palette_default.set("")
+            self.palette_default_row.pack(fill="x", pady=(4, 8))
+        else:
+            self.palette_default_row.pack_forget()
 
     def _collect_options(self, *, validate_values: bool = True) -> None:
         try:
@@ -286,6 +343,16 @@ class Wizard:
             self.draft["options"] = values
         self.draft["targets"] = [key for key, state in self.targets.items() if state.get()]
         self.draft["git"] = {name: state.get() for name, state in self.git.items()}
+        if self.selected["manifest"].get("palette"):
+            selected = [key for key, state in self.palette_choices.items() if state.get()]
+            self.draft.pop("palettes", None)
+            self.draft.pop("default_palette", None)
+            if selected:
+                self.draft["palettes"] = selected
+            if len(selected) > 1 and (default := self.palette_default.get()):
+                self.draft["default_palette"] = default
+            elif len(selected) > 1 and validate_values:
+                raise StudioError(2, "palette-default", "Choose a default palette for this project.")
         if validate_values:
             setup_contract(self.draft)
             validate(self.selected["schema"], defaults(self.selected["schema"], self.draft["options"]), section="options")
@@ -357,7 +424,8 @@ class Wizard:
         """Open a setup from disk or a stored profile, keeping digest requirements."""
         setup_contract(setup)
 
-        def ready(selected):
+        def ready(result):
+            selected, self.palette_rows = result
             if setup.get("expected_digest", selected["digest"]) != selected["digest"]:
                 raise StudioError(3, "setup-version", "Setup requires its exact installed blueprint version.")
             self.setup_file = None
@@ -367,8 +435,8 @@ class Wizard:
             self.step = 1
             self.show()
 
-        self.app.work("Opening saved setup", lambda: self.studio.library.describe(
-            setup["blueprint_id"], setup.get("blueprint_version"), latest=True), ready)
+        self.app.work("Opening saved setup", lambda: self._blueprint_options(
+            setup["blueprint_id"], setup.get("blueprint_version")), ready)
 
     def generate(self) -> None:
         """Ask for execution approval, then start the shared generator worker."""

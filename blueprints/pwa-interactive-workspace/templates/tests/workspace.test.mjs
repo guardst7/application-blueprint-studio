@@ -4,8 +4,7 @@ import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { buildRelease } from '../build/build.mjs';
 import { applicationScope, inventoryKey, obsoleteCaches } from '../app/scope.mjs';
-import { palettes } from '../app/palettes.mjs';
-import { defaultTheme, themeRoles } from '../app/theme.mjs';
+import { defaultTheme, palettes, themeRoles } from '../app/theme.mjs';
 import { exampleRecords, validRecords } from '../app/records.mjs';
 import { openValue } from '../app/storage.mjs';
 import { bindInstall } from '../app/pwa.mjs';
@@ -131,15 +130,14 @@ test('storage initializes, restores, updates and removes only app-owned keys', (
   assert.equal(messages.length, 4);
 });
 
-test('all six palettes map to every shared role', () => {
-  assert.deepEqual(Object.values(palettes).map(palette => palette.name), [
-    'Open Foto Touch Default', 'Forest Mint Dark', 'Slate Blue Dark', 'Slate Blue Light',
-    'Warm Coral Dark', 'Warm Coral Light',
-  ]);
-  assert.equal(themeRoles(defaultTheme).background, '#101418');
-  for (const id of Object.keys(palettes)) {
+test('generated palettes map to shared roles and unknown IDs use the default', () => {
+  assert.deepEqual(themeRoles('unknown'), themeRoles(defaultTheme));
+  assert.equal(themeRoles(defaultTheme).background, palettes.get(defaultTheme)?.colors.background ?? '#101418');
+  for (const [id, tokens] of palettes) {
     const { scheme, ...colors } = themeRoles(id);
     assert.match(scheme, /^(dark|light)$/);
+    assert.equal(colors.background, tokens.colors.background);
+    assert.equal(colors['on-primary'], tokens.colors.onPrimary);
     Object.values(colors).forEach(color => assert.match(color, /^#[0-9a-f]{6}$/i));
   }
 });

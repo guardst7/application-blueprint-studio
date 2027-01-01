@@ -1,8 +1,7 @@
 import { project } from './project.mjs';
 import { applicationScope } from './scope.mjs';
 import { openValue } from './storage.mjs';
-import { palettes } from './palettes.mjs';
-import { applyTheme, defaultTheme } from './theme.mjs';
+import { applyTheme, defaultTheme, palettes, themeName } from './theme.mjs';
 import { exampleRecords, setupRecords, validRecords } from './records.mjs';
 import { setupControls } from './controls.mjs';
 import { setupPwa } from './pwa.mjs';
@@ -12,7 +11,7 @@ const report = message => { get('status').textContent = message; };
 const scope = applicationScope(project.slug, new URL('./', import.meta.url));
 const defaults = { theme: defaultTheme, compact: false };
 const preferences = openValue(scope.storagePrefix, 'preferences', defaults,
-  value => Object.hasOwn(palettes, value?.theme) && typeof value.compact === 'boolean', report);
+  value => typeof value?.compact === 'boolean', report);
 const records = openValue(scope.storagePrefix, 'records', exampleRecords, validRecords, report);
 const pages = [...document.querySelectorAll('main > .page')];
 const links = [...get('navigation').querySelectorAll('a')];
@@ -24,7 +23,7 @@ const context = {
   workspace: ['Overview', 'Open a record or choose an example from the navigation.'],
   data: ['Record selection', 'Select a record to view its details or make changes.'],
   controls: ['Control examples', 'Use the tabs to switch between inputs and feedback.'],
-  settings: ['Preferences', 'Theme and spacing changes apply across the workspace.'],
+  settings: ['Preferences', 'Appearance changes apply across the workspace.'],
   about: ['Application', project.name],
 };
 
@@ -74,18 +73,25 @@ window.addEventListener('hashchange', () => {
   window.scrollTo(0, 0);
 });
 
-for (const [id, palette] of Object.entries(palettes)) get('theme').add(new Option(palette.name, id));
+const chooser = get('theme');
+if (palettes.size > 1) {
+  for (const [id, palette] of palettes) chooser.add(new Option(`${palette.name} (${id})`, id));
+  get('palette-picker').hidden = false;
+} else {
+  get('palette-picker').remove();
+}
 function showPreferences() {
   const { theme, compact } = preferences.read();
-  applyTheme(theme);
-  get('theme').value = theme;
+  const selected = palettes.size > 1 && palettes.has(theme) ? theme : defaultTheme;
+  applyTheme(selected);
+  chooser.value = selected;
   get('compact').checked = compact;
-  get('current-theme').textContent = palettes[theme].name;
+  get('current-theme').textContent = themeName(selected);
   document.documentElement.dataset.compact = compact;
 }
 get('preferences').addEventListener('submit', event => event.preventDefault());
 get('preferences').addEventListener('change', () => {
-  const saved = preferences.write({ theme: get('theme').value, compact: get('compact').checked });
+  const saved = preferences.write({ theme: palettes.size > 1 ? chooser.value : defaultTheme, compact: get('compact').checked });
   showPreferences();
   if (saved) report('Preferences saved.');
 });

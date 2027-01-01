@@ -46,6 +46,88 @@ class CommandTests(unittest.TestCase):
                                 capture_output=True, text=True, timeout=15)
         self.assertEqual(result.returncode, 0, result.stderr)
 
+    def test_palette_lifecycle_and_generation(self):
+        studio = Studio(self.data)
+        studio.startup()
+        capability = {"output": "__PROJECT_ID__/palette-bundle.json", "required_roles": ["text", "surface"],
+                      "optional_roles": ["chart"], "contrast_pairs": [["text", "surface"]]}
+        for version, update in (("1.0.0", {}), ("1.1.0", {"palette": capability})):
+            archive = self.root / f"fixture-{version}.zip"
+            export_package(validate_entries(fixture(version, manifest_update=update)), archive, "zip")
+            studio.install(archive)
+
+        def package(name, text, surface):
+            source = self.root / name
+            source.mkdir()
+            (source / "README.md").write_bytes(b"Palette documentation\r\n")
+            (source / "swatches.png").write_bytes(b"test asset bytes")
+            tokens = {"name": name, "variant": "dark", "colorSpace": "sRGB",
+                      "source": {"app": "Fixture source"}, "extra": [1, 2],
+                      "colors": {"text": text, "surface": surface, "chart": "#88AA00"}}
+            (source / "tokens.json").write_text(json.dumps(tokens), encoding="utf-8")
+            return source, tokens
+
+        first, tokens = package("first-dark", "#ffffff", "#000000")
+        second, _ = package("second-dark", "#ffeecc", "#221100")
+        invalid, _ = package("bad-colors", "#gggggg", "#000000")
+        incompatible, _ = package("low-contrast", "#eeeeee", "#ffffff")
+        for source in (first, second, incompatible):
+            self.call("palette", "import", "--source", str(source))
+        self.call("palette", "import", "--source", str(first), code=4)
+        self.call("palette", "import", "--source", str(invalid), code=2)
+        self.assertEqual(len(self.call("palette", "list")["palettes"]), 3)
+        self.assertEqual(len(self.call("palette", "search", "--query", "fixture #ffeecc")["palettes"]), 1)
+        first.rename(self.root / "detached")
+        inspected = self.call("palette", "show", "--id", "first-dark")
+        self.assertEqual(inspected["tokens"], tokens)
+        self.assertEqual(studio.palettes.asset("first-dark", "README.md"), b"Palette documentation\r\n")
+        self.assertEqual(studio.palettes.asset("first-dark", "swatches.png"), b"test asset bytes")
+        self.assertEqual(studio.palettes.asset("first-dark", "tokens.json"),
+                         (self.root / "detached" / "tokens.json").read_bytes())
+
+        def setup(name, version=None):
+            path = self.root / f"{name}.json"
+            options = config(self.root, slug=name)
+            if version:
+                options["blueprint_version"] = version
+            path.write_text(json.dumps(options), encoding="utf-8")
+            return str(path)
+
+        for name, arguments, default in (
+            ("zero", [], None),
+            ("single", ["--palette", "first-dark"], "first-dark"),
+            ("multi", ["--palette", "second-dark", "--palette", "first-dark",
+                       "--default-palette", "second-dark"], "second-dark"),
+        ):
+            path = setup(name)
+            plan = self.call("project", "plan", "--config", path, *arguments)
+            self.call("project", "create", "--config", path, "--allow-execute", *arguments)
+            project = self.root / name
+            bundle = json.loads((project / "fixture_app/palette-bundle.json").read_bytes())
+            provenance = json.loads((project / ".abs-provenance.json").read_bytes())
+            self.assertEqual(bundle, plan["palette_bundle"])
+            self.assertEqual(bundle, provenance["palette_bundle"])
+            self.assertEqual(bundle["default"], default)
+            self.assertEqual(len(bundle["palettes"]), ("zero", "single", "multi").index(name))
+            self.assertFalse((project / "swatches.png").exists())
+
+        path = setup("rejected")
+        for arguments in (("--palette", "missing"), ("--palette", "low-contrast"),
+                          ("--palette", "first-dark", "--default-palette", "second-dark"),
+                          ("--palette", "first-dark", "--palette", "second-dark")):
+            self.call("project", "plan", "--config", path, *arguments, code=2)
+        old = setup("legacy", "1.0.0")
+        self.assertNotIn("palette_bundle", self.call("project", "plan", "--config", old))
+        self.call("project", "plan", "--config", old, "--palette", "first-dark", code=2)
+        replacement, updated = package("replacement", "#eeeeee", "#110011")
+        self.assertEqual(self.call("palette", "update", "--id", "first-dark", "--source",
+                                   str(replacement))["tokens"], updated)
+        self.call("palette", "remove", "--id", "first-dark", "--confirm")
+        self.call("palette", "show", "--id", "first-dark", code=2)
+        bundle = json.loads((self.root / "single/fixture_app/palette-bundle.json").read_bytes())
+        self.assertEqual(bundle["palettes"][0]["tokens"], tokens)
+        self.assertEqual(studio.databases["blueprints"].check()["schema_version"], 4)
+
     def test_blueprint_metadata_cli_json_catalog_and_search(self):
         self.call("database", "initialize", "--database", "application", "--confirm")
         self.call("database", "initialize", "--database", "blueprints", "--confirm")

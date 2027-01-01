@@ -1,30 +1,27 @@
-const button = document.querySelector("[data-theme-toggle]");
-const system = window.matchMedia("(prefers-color-scheme: dark)");
-const key = "web-starter-theme";
-let choice;
+﻿const picker = document.querySelector("[data-palette-picker]");
+const root = document.documentElement;
+const mount = new URL("../", document.currentScript.src).pathname;
+const key = "abs-web-palette:" + JSON.stringify([root.dataset.app, mount]);
+const ids = new Set(root.dataset.palettes.split(" "));
+let current = root.dataset.defaultPalette;
 try {
-  choice = localStorage.getItem(key);
+  const saved = localStorage.getItem(key);
+  if (ids.has(saved)) current = saved;
 } catch {
-  choice = null;
+  // The designated default is still available when local storage is disabled.
 }
 
-function applyTheme() {
-  const dark = choice === "dark" || (choice !== "light" && system.matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  button?.setAttribute("aria-pressed", String(dark));
+function apply(id) {
+  root.dataset.palette = id;
+  if (picker) picker.value = id;
 }
 
-applyTheme();
-if (button) {
-  button.hidden = false;
-  button.addEventListener("click", () => {
-    choice = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-    try {
-      localStorage.setItem(key, choice);
-    } catch {
-      // The current page can still switch themes when storage is unavailable.
-    }
-    applyTheme();
-  });
-}
-system.addEventListener("change", applyTheme);
+apply(current);
+picker?.addEventListener("change", () => {
+  apply(picker.value);
+  try {
+    localStorage.setItem(key, picker.value);
+  } catch {
+    // The current page can still switch palettes when storage is unavailable.
+  }
+});

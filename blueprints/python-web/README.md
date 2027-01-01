@@ -1,11 +1,11 @@
 # Python Web Application
 
-This blueprint generates an independent Python 3.12+ application with Flask, Jinja2, Waitress and SQLite. A local records library demonstrates validated forms, full CRUD, a reusable layout and responsive light and dark themes. SQLite data persists in the generated project by default. Once the project environment is set up, runtime uses local assets and has no dependency on Application Blueprint Studio.
+This blueprint generates an independent Python 3.12+ application with Flask, Jinja2, Waitress and SQLite. A local records library demonstrates validated forms, full CRUD, a reusable layout and responsive pages with configurable color palettes. SQLite data persists in the generated project by default. Once the project environment is set up, runtime uses local assets and has no dependency on Application Blueprint Studio.
 
 ## Import and generate
 
-1. In Studio, import `artifacts/blueprints/python-web-1.0.0.zip`.
-2. In **New Project**, select **Python Web Application 1.0.0**. Enter the project name and choose a new project destination.
+1. In Studio, import `artifacts/blueprints/python-web-1.1.1.zip`.
+2. In **New Project**, select **Python Web Application 1.1.1**. Enter the project name and choose a new project destination.
 3. Set the database base name and default port if needed. The defaults are `records` and `8000`.
 4. Generate and follow the generated README to create `.venv`, install the pinned requirements, and run the appropriate launcher.
 

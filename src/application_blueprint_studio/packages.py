@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 import os
 from pathlib import Path, PurePosixPath
+import shutil
 import stat
 import struct
 import tempfile
 from typing import Literal
+from uuid import uuid4
 import zipfile
 import zlib
 
@@ -77,7 +81,8 @@ def _mode(info: os.stat_result) -> int | None:
     return stat.S_IMODE(info.st_mode) & 0o777 if os.name != "nt" else None
 
 
-def _directory(root: Path) -> list[Entry]:
+def directory_entries(root: Path) -> list[Entry]:
+    """Read a bounded, stable tree of regular files and directories."""
     seen: dict[Path, tuple] = {}
     entries = []
     total = 0
@@ -256,6 +261,18 @@ def _check_manifest(manifest: dict, schema: dict, entries: dict[str, Entry], pac
             checked_template(entry.content, path)
     if any(f"templates/{path}".casefold() in (key.casefold() for key in entries) for path in RESERVED):
         raise StudioError(2, "reserved-output", "Template tree collides with generator-owned metadata.")
+    if capability := manifest.get("palette"):
+        output = capability["output"]
+        key = portable(f"templates/{output}")
+        parent = entries.get(f"templates/{output}".rpartition("/")[0])
+        if (not output.endswith(".json") or key in {path.casefold() for path in entries}
+                or output.casefold() in RESERVED
+                or ("/" in output and (parent is None or parent.content is not None))):
+            raise StudioError(2, "palette-output", "Declare an unused .json output in an existing template directory.")
+        if set(capability["required_roles"]).intersection(capability["optional_roles"]):
+            raise StudioError(2, "palette-roles", "Required and optional palette roles must be distinct.")
+        if any(set(pair) - set(capability["required_roles"]) for pair in capability.get("contrast_pairs", [])):
+            raise StudioError(2, "palette-roles", "Contrast pairs must reference required palette roles.")
     for path in manifest.get("certification_samples", []):
         portable(path)
         if not path.startswith("examples/") or path not in entries or entries[path].content is None:
@@ -312,12 +329,30 @@ def load_package(source: Path) -> Package:
     """Read a validated snapshot once, without extraction or execution."""
     source = checked_path(source.absolute())
     try:
-        entries = _directory(source) if source.is_dir() else _zip(source)
+        entries = directory_entries(source) if source.is_dir() else _zip(source)
         return validate_entries(entries)
     except (zipfile.BadZipFile, NotImplementedError, EOFError, zlib.error, struct.error, UnicodeError) as exc:
         raise StudioError(2, "invalid-archive", "The package contains invalid or unsupported ZIP data.") from exc
     except FileNotFoundError as exc:
         raise StudioError(4, "source-changed", "Package changed while it was being read.") from exc
+
+
+@contextmanager
+def _export_workspace(parent: Path) -> Iterator[Path]:
+    """Stage on the destination filesystem and remove the workspace on exit."""
+    if os.name != "nt":
+        with tempfile.TemporaryDirectory(dir=parent, prefix=".abs-export-") as scratch:
+            yield Path(scratch)
+        return
+
+    # Python 3.13 creates TemporaryDirectory with a private Windows DACL.
+    # A same-volume rename keeps that DACL, so stage under inherited access.
+    scratch = parent / f".abs-export-{uuid4().hex}"
+    scratch.mkdir()
+    try:
+        yield scratch
+    finally:
+        shutil.rmtree(scratch)
 
 
 def export_package(package: Package, destination: Path, format: str) -> dict:
@@ -326,8 +361,8 @@ def export_package(package: Package, destination: Path, format: str) -> dict:
     checked_path(destination.parent)
     if format not in {"zip", "directory"}:
         raise StudioError(2, "export-format", "Select zip or directory export.")
-    with tempfile.TemporaryDirectory(dir=destination.parent, prefix=".abs-export-") as scratch:
-        stage = Path(scratch) / "package"
+    with _export_workspace(destination.parent) as scratch:
+        stage = scratch / "package"
         if format == "zip":
             with zipfile.ZipFile(stage, "x", allowZip64=False) as archive:
                 for entry in package.entries:

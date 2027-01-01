@@ -124,19 +124,25 @@ def smoke(app: Desktop, report: Path | None) -> None:
     root.geometry("820x530")
     root.update()
     assert table.winfo_width() > 250 and app.detail.winfo_width() > 100
-    app.theme.apply("dark")
+    palettes = app.theme.palettes
     assert app.detail.cget("background") == app.theme.palette["panel"]
     assert app.theme.style.lookup("TEntry", "bordercolor", ("focus",)) == app.theme.palette["focus"]
+    assert app.theme.selected == palettes.resolve(app.store.theme())
     shell.buttons["Settings"].invoke()
-    for choice in ("Light", "Dark", "System"):
-        app.theme_value.set(choice)
-        app.apply_button.invoke()
-        root.update()
-        assert shell.status.get() == "Theme saved"
-        assert Store(app.store.file.parent, theme="light", demo=False).theme() == choice.lower()
-        assert app.theme.scheme == (app.theme._system_scheme() if choice == "System" else choice.lower())
+    assert hasattr(app, "theme_value") == (len(palettes.tokens) > 1)
+    if len(palettes.tokens) > 1:
+        for label, key in app.theme_choices.items():
+            app.theme_value.set(label)
+            app.apply_button.invoke()
+            root.update()
+            assert shell.status.get() == "Palette saved"
+            assert Store(app.store.file.parent, theme="system", demo=False).theme() == key
+            shell.buttons["Data"].invoke()
+            root.update()
+            assert app.detail.cget("background").casefold() == palettes.tokens[key]["colors"]["surface"].casefold()
+            shell.buttons["Settings"].invoke()
     checks = ["navigation", "keyboard and focus", "search and empty states", "form validation and CRUD",
-              "confirmation and cancellation", "minimum window size", "themes and persistence"]
+              "confirmation and cancellation", "minimum window size", "palette selection and persistence"]
     if config.INCLUDE_RELATIONAL:
         from .relational_smoke import smoke_relationships
 

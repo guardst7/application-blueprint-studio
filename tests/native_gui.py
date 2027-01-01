@@ -16,7 +16,7 @@ from application_blueprint_studio.application import Studio
 from application_blueprint_studio.domain import canonical
 from application_blueprint_studio.gui import Desktop, NAVIGATION
 from application_blueprint_studio.metadata import METADATA_FIELDS
-from application_blueprint_studio.packages import load_package, validate_entries
+from application_blueprint_studio.packages import Entry, METADATA_FILE, load_package, validate_entries
 from application_blueprint_studio.processes import platform_id
 from fixture_package import config, fixture, metadata_fixture
 
@@ -160,7 +160,11 @@ def main() -> None:
             assert "Initialize or restore" in app.library_view.notice.cget("text")
             for database in studio.databases.values():
                 database.initialize()
-            package = validate_entries(fixture(targets=[host]))
+            sealed_metadata = {"name": "Original native fixture", "category": "Version-specific category",
+                               "technologies": ["SQLite", "Tcl"],
+                               "prerequisites": "Python 3.12+\nSQLite 3.38+"}
+            package = validate_entries([*fixture(targets=[host]), Entry(METADATA_FILE, canonical(sealed_metadata)),
+                                        Entry("templates/README.md", b"Generated fixture guide.\n")])
             studio.library.install(package)
             studio.verification.verify("synthetic-contract", "1.0.0", allow_execute=True)
             studio.verification.certify("synthetic-contract", "1.0.0", confirm=True, operator="Native test")
@@ -235,6 +239,8 @@ def main() -> None:
             view.meta_vars["category"].set("Desktop App")
             view.meta_text["description"].delete("1.0", "end")
             view.meta_text["description"].insert("1.0", "Native desktop fixture")
+            view.lookup_widgets["technology"]["assigned"].selection_set(0, "end")
+            view.change_associations("technology", False)
             technology_values = [view.lookup_widgets["technology"]["available"].get(i) for i in
                                  range(view.lookup_widgets["technology"]["available"].size())]
             view.lookup_widgets["technology"]["available"].selection_set(technology_values.index("Python"))
@@ -377,6 +383,32 @@ def main() -> None:
             provenance = json.loads((parent / "example" / ".abs-provenance.json").read_text(encoding="utf-8"))
             assert (provenance["blueprint_version"], provenance["digest"]) == ("1.0.0", package.digest)
             assert studio.history(app.wizard.result["job_id"])["status"] == "succeeded"
+            assert app.wizard.generation_seconds > 0
+            labels = {label.cget("text") for label in descendants(app.body, ttk.Label)}
+            assert {"✓  Project generated successfully", "Generation time", "Version 1.0.0",
+                    "✓  1 generation check passed", setup["project"]["name"], setup["project"]["author"],
+                    setup["project"]["description"], sealed_metadata["name"], sealed_metadata["category"],
+                    ", ".join(sealed_metadata["technologies"]), sealed_metadata["prerequisites"]} <= labels
+            assert saved["name"] not in labels
+            child_button(app.body, "Copy path").invoke()
+            assert root.clipboard_get() == str(parent / "example")
+            with patch.object(app, "open_path") as open_path:
+                child_button(app.body, "Open project folder").invoke()
+                open_path.assert_called_once_with(parent / "example")
+                open_path.reset_mock()
+                child_button(app.body, "Open README").invoke()
+                open_path.assert_called_once_with(parent / "example" / "README.md")
+                assert (parent / "example" / "README.md").is_file()
+            copy_json = child_button(app.body, "Copy JSON")
+            assert not copy_json.winfo_viewable()
+            child_button(app.body, "▸  Technical details").invoke()
+            root.update()
+            assert copy_json.winfo_viewable()
+            copy_json.invoke()
+            assert json.loads(root.clipboard_get()) == app.wizard.result
+            child_button(app.body, "▾  Technical details").invoke()
+            root.update()
+            assert not copy_json.winfo_viewable()
             generated_defaults = {"repository_parent": str(parent), "author": setup["project"]["author"]}
             assert studio.application.settings() == generated_defaults
             child_button(app.body, "New Project").invoke()
@@ -397,6 +429,11 @@ def main() -> None:
                 child_button(app.body, "Generate…").invoke()
                 wait(app)
             assert app.wizard.result["status"] == "failed"
+            labels = {label.cget("text") for label in descendants(app.body, ttk.Label)}
+            assert {"Generation failed", "Planned location", app.wizard.result["message"]} <= labels
+            assert not any(button.cget("text") == "Open project folder" for button in descendants(app.body, ttk.Button))
+            child_button(app.body, "Back to review").invoke()
+            assert app.wizard.step == 3
             assert studio.application.settings() == generated_defaults
             for page in NAVIGATION:
                 app.nav[page].invoke()
@@ -456,6 +493,7 @@ def main() -> None:
                                           "metadata read-only, edit, save, cancel, navigation discard and search",
                                           "one row per blueprint, numeric version selection, older export",
                                           "GUI and CLI version parity, pinned setup and older generation", "history", "resize",
+                                          "result snapshot, elapsed time, project actions, exact JSON and failure recovery",
                                           "metadata import dialog in all themes, cancel, keep, overwrite, edit and search",
                                           "bundled blueprint import from source-folder selection"]}).decode())
         finally:

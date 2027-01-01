@@ -1,5 +1,11 @@
 # Handoff
 
+## New Project result screen
+
+Start Studio with `launch-windows.bat` on Windows or `./launch-linux.sh` on Linux. In **New Project**, review and authorize generation. The final screen confirms verified publication and shows the project author, description, folder, verification result and elapsed time. **Blueprint used** shows the exact version's category, technologies and prerequisites. Use **Open project folder** or **Open README** to continue, or expand **Technical details** to copy the original result JSON and CLI command.
+
+The [native Windows screenshot](artifacts/evidence/new-project-result-windows.png) shows a real PWA generation from a disposable library. Native Linux verification remains pending. [Test scope and commands](TASK.md#new-project-result-screen)
+
 ## New Project autofill
 
 Start Studio with `launch-windows.bat` and open **New Project**. The project details form starts with `C:\Repos` and `Sean T.` in this checkout. Enter a project name to fill the folder slug and Python identifier. Each field remains editable, and successful wizard generation remembers the repository parent and author for the next project.

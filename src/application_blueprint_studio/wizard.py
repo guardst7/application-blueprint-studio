@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import shlex
 import os
+from time import monotonic
 import tkinter as tk
 from tkinter import filedialog, messagebox, simpledialog, ttk
 import unicodedata
@@ -18,6 +19,7 @@ from .domain import StudioError, canonical, read_json
 from .filesystem import checked_path, portable, write_new
 from .gui_palettes import swatches
 from .palettes import incompatibility
+from .wizard_result import ResultView
 
 
 PROJECT_FIELDS = ("name", "slug", "identifier", "version", "author", "description", "license")
@@ -158,6 +160,7 @@ class Wizard:
         self.selected = None
         self.plan = None
         self.result = None
+        self.generation_seconds = None
         self.setup_file = None
         self.automatic_fields = {"slug", "identifier"}
         self.draft = {"contract_version": 1, "blueprint_id": "",
@@ -432,6 +435,12 @@ class Wizard:
             if self.app.current != "New Project":
                 return
             self.plan = pinned.describe()
+            self.blueprint_metadata = {
+                "name": pinned.package.manifest["display_name"],
+                "category": pinned.package.manifest["category"],
+                "prerequisites": "\n".join(tool["requirement"] for tool in pinned.package.manifest["tools"]),
+                **(pinned.package.metadata or {}),
+            }
             self.draft = deepcopy(self.plan["setup"])
             self.step = 3
             self.show()
@@ -508,20 +517,24 @@ class Wizard:
             return
         self.step = 4
         self.show()
+        self.generation_seconds = None
         setup = deepcopy(self.plan["setup"])
         preferences = {"repository_parent": setup["repository_parent"], "author": setup["project"]["author"]}
 
         def create(cancel, notify):
+            started = monotonic()
             result = self.studio.generation.create(setup, allow_execute=True, cancel=cancel, notify=notify, reviewed=self.plan)
+            seconds = monotonic() - started
+            if result.get("publication_pending_recovery") or result.get("verification") != "passed":
+                return result, seconds, None
             try:
                 self.studio.application.save_settings(preferences)
             except (StudioError, OSError) as error:
-                return result, str(error)
-            return result, None
+                return result, seconds, str(error)
+            return result, seconds, None
 
         def complete(outcome):
-            result, settings_error = outcome
-            self.result = result
+            self.result, self.generation_seconds, settings_error = outcome
             self.step = 5
             self.show()
             if settings_error:
@@ -540,17 +553,9 @@ class Wizard:
         ttk.Label(frame, text="The status bar shows the current step. You can cancel until publication starts.", wraplength=650).pack(anchor="w")
 
     def finished(self, frame: ttk.Frame) -> None:
-        """Display evidence and provide project and command actions after success."""
-        ready = self.result.get("verification") == "passed" and not self.result.get("publication_pending_recovery") and "status" not in self.result
-        ttk.Label(frame, text="Verified project ready" if ready else self.result.get("status", "failed").capitalize(), style="Heading.TLabel").pack(anchor="w")
-        actions = ttk.Frame(frame)
-        actions.pack(side="bottom", fill="x", pady=(8, 0))
-        if ready:
-            ttk.Button(actions, text="Open project folder", command=lambda: self.app.open_path(Path(self.result["destination"]))).pack(side="left", padx=(0, 7))
-            ttk.Button(actions, text="New Project", command=lambda: self.app.show("New Project")).pack(side="right")
-        ttk.Button(actions, text="Copy CLI command", command=self.copy_command).pack(side="left", padx=(0, 7))
-        ttk.Button(actions, text="Back to review", command=lambda: self._return_to_review()).pack(side="left")
-        self.app.text(frame, self.result)
+        """Render the reviewed project and pinned blueprint alongside actual run evidence."""
+        ResultView(self.app, frame, self.plan, self.blueprint_metadata, self.result, self.generation_seconds,
+                   copy_command=self.copy_command, back_to_review=self._return_to_review)
 
     def _return_to_review(self) -> None:
         self.step = 3

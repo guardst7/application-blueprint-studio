@@ -1,5 +1,13 @@
 # Implementation plan and tracker
 
+## New Project result screen
+
+- Replaced the raw result panel with an outcome banner, a reviewed Project summary and a Blueprint used card. The Blueprint card reads from the sealed package used to produce the reviewed plan. The wizard measures elapsed seconds around the generation call and reveals exact JSON and the existing CLI command under Technical details.
+- Updated `src/application_blueprint_studio/wizard.py`, added `src/application_blueprint_studio/wizard_result.py`, and extended `tests/native_gui.py`. Documented use in [GUI design](docs/GUI-DESIGN.md#wizard).
+- Windows Python 3.13.3 and Tk 8.6.15 passed all 40 tests in `python -m unittest discover -s tests -v`, plus `python tests/native_gui.py` and `python tests/native_palettes.py`, with `PYTHONPATH=src;tests`. The native run generated an older pinned version while a newer version and separately edited library metadata existed. It checked the displayed sealed metadata, elapsed time, published paths, exact JSON clipboard content and the occupied-destination recovery screen. `python db/verify_databases.py` passed both seed checks.
+- Imported the released PWA Interactive Workspace 1.1.0 archive into a disposable library and generated it through the wizard using Node.js 24.20.0. Verified visible project and blueprint fields, compact dark layout scrolling, JSON copy and Done navigation. [Windows result screenshot](artifacts/evidence/new-project-result-windows.png)
+- Verification is PARTIAL across supported platforms. Native Linux desktop verification is pending.
+
 ## New Project autofill
 
 - Updated `wizard.py` and `gui.py` to suggest a folder slug and Python identifier, preserve manual edits and loaded setups, and start a fresh draft from the generation result. `repositories.py` saves the repository parent and author in one transaction after successful wizard generation. Documented the workflow in `docs/GUI-DESIGN.md`.

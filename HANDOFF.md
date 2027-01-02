@@ -1,5 +1,9 @@
 # Handoff
 
+## Blueprint Library default tab
+
+Open **Blueprint Library** from the sidebar. **Discovery metadata** opens first and shows the selected blueprint's read-only details. Use **Edit** to make changes, or switch to **Overview and evidence** or **File inventory**. Reopening the Library returns to **Discovery metadata**. [Windows preview](artifacts/evidence/blueprint-library-discovery-metadata-windows.png)
+
 ## Studio color palette
 
 In **Settings → General**, choose **Studio color palette**. Studio applies and saves the palette as soon as it is selected. **Built-in theme** restores the existing theme preference. If a selected palette is unavailable, Studio uses the built-in theme and explains the fallback in Settings. [Windows capture](artifacts/evidence/studio-color-palette-windows.png) · [Desktop design](docs/GUI-DESIGN.md)

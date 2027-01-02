@@ -158,6 +158,10 @@ def main() -> None:
             app.show("Blueprint Library")
             wait(app)
             assert "Initialize or restore" in app.library_view.notice.cget("text")
+            tabs = app.library_view.tabs
+            assert tuple(tabs.tab(tab, "text") for tab in tabs.tabs()) == (
+                "Discovery metadata", "Overview and evidence", "File inventory")
+            assert tabs.select() == tabs.tabs()[0]
             for database in studio.databases.values():
                 database.initialize()
             sealed_metadata = {"name": "Original native fixture", "category": "Version-specific category",
@@ -191,7 +195,7 @@ def main() -> None:
                 child_button(app.body, "Export…").invoke()
                 wait(app)
             assert load_package(exported).digest == package.digest
-            view.tabs.select(2)
+            assert view.tabs.select() == view.tabs.tabs()[0]
             assert not view.metadata_editor.winfo_manager()
             assert view.metadata_readonly.winfo_manager()
             assert len(view.readonly_fields) == 8
@@ -294,10 +298,15 @@ def main() -> None:
             child_button(search_dialog, "Search").invoke()
             wait(app)
             assert view.table.get_children()
-            view.tabs.select(1)
+            view.tabs.select(2)
             view.files.selection_set("README.md")
             wait(app)
             assert "Fixture" in view.preview.get("1.0", "end-1c")
+            app.nav["Blueprint Library"].invoke()
+            wait(app)
+            reopened = app.library_view
+            assert reopened.tabs.select() == reopened.tabs.tabs()[0]
+            assert reopened.metadata_readonly.winfo_viewable()
             saved_parent = parent / "saved-repositories"
             saved_parent.mkdir()
             initial_defaults = {"repository_parent": str(saved_parent), "author": "Saved author"}

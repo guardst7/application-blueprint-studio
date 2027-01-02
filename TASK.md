@@ -1,5 +1,12 @@
 # Implementation plan and tracker
 
+## Blueprint Library default tab
+
+- Reordered the Blueprint Library tabs to **Discovery metadata**, **Overview and evidence**, then **File inventory**. Opening the Library selects the first tab and displays the selected blueprint's read-only metadata.
+- Updated the native GUI test to check tab order and initial selection during recovery, then verify that reopening the Library from **File inventory** returns to **Discovery metadata**. The native workflow passed with `PYTHONPATH=src;tests` and `python tests/native_gui.py` on Windows 11, Python 3.13.3 and Tk 8.6.
+- All 44 regressions passed with `python -m unittest discover -s tests -v`. The native palette workflow also passed with `python tests/native_palettes.py`.
+- Captured the updated Library using PWA – Basic Mobile 1.0.0 from a disposable copy of the checkout databases. The PNG SHA-256 is `5aab891a568436570334d29c4b92241d65cbb4969f387dea2e6970cbdfd6666a`. Native Linux verification remains unavailable. [Windows preview](artifacts/evidence/blueprint-library-discovery-metadata-windows.png)
+
 ## Studio color palette preference
 
 - Implemented on `main` from `17fceeb`. Settings → General uses the Color Palette Library's compatible palette IDs for a live Studio appearance preference. The picker saves immediately in the existing application preferences table. Home restores the selection after startup, and the built-in theme remains available when a saved palette is missing or incompatible.

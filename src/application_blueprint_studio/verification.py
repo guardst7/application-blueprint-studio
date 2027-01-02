@@ -141,7 +141,7 @@ class Verification:
                     sample["tools"] = run_checks(plan, plan.destination, workspace, cancel, notify, sample["checks"])
                     if not verify_tree(plan.destination, tree):
                         raise StudioError(6, "check-mutated-project", "Native checks changed the verified sample tree.")
-                    prepare_git(plan, plan.destination, workspace, cancel)
+                    prepare_git(plan.git, plan.setup["git"], plan.destination, workspace, cancel)
                     sample["status"] = "passed"
             report["status"] = "passed"
             report["finished"] = utc_now()

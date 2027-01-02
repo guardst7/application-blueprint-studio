@@ -18,7 +18,7 @@ from application_blueprint_studio.gui import Desktop, NAVIGATION
 from application_blueprint_studio.metadata import METADATA_FIELDS
 from application_blueprint_studio.packages import Entry, METADATA_FILE, load_package, validate_entries
 from application_blueprint_studio.processes import platform_id
-from fixture_package import config, fixture, metadata_fixture
+from fixture_package import config, fixture, metadata_fixture, review_fixture
 
 
 def wait(app: Desktop) -> None:
@@ -470,6 +470,52 @@ def main() -> None:
             wait(app)
             assert app.wizard.draft["blueprint_version"] == "1.10.0"
             assert app.wizard.draft["expected_digest"] == latest.digest
+            studio.library.install(review_fixture(host, "2.0.0"))
+
+            def begin_review(slug):
+                app.show("New Project")
+                wait(app)
+                review_setup = dict(config(parent, slug=slug, targets=[host]), blueprint_version="2.0.0")
+                app.wizard.load(review_setup)
+                wait(app)
+                child_button(app.body, "Next").invoke()
+                child_button(app.body, "Review plan").invoke()
+                wait(app)
+                assert any("abs-fixture-missing-runtime" in label.cget("text") for label in descendants(app.body, ttk.Label))
+                with patch("application_blueprint_studio.wizard.messagebox.askyesno", return_value=True):
+                    child_button(app.body, "Generate…").invoke()
+                    wait(app)
+                assert app.wizard.result["verification"] == "review-required"
+                labels = "\n".join(label.cget("text") for label in descendants(app.body, ttk.Label))
+                for check in (f"Generation checks on {host.capitalize()}", "Failed  ·  test-failure",
+                              "Blocked  ·  missing-runtime", "Passed  ·  passing"):
+                    assert check in labels
+                assert not (parent / slug).exists()
+                return app.wizard.result["job_id"]
+
+            published = begin_review("ui-review-publish")
+            with patch.object(app, "detail") as check_output:
+                child_button(app.body, "View output").invoke()
+                assert "Fixture assertion details" in check_output.call_args.args[1]
+            child_button(app.body, "▸  Technical details").invoke()
+            child_button(app.body, "Copy publish command").invoke()
+            assert f"project publish --job {published} --review {app.wizard.result['review']} --confirm" in root.clipboard_get()
+            child_button(app.body, "Publish with warnings").invoke()
+            wait(app)
+            assert app.wizard.result["verification"] == "warnings"
+            assert app.wizard.result["job_id"] == published
+            assert (parent / "ui-review-publish" / ".abs-provenance.json").is_file()
+            assert any(label.cget("text") == "Generated with warnings" for label in descendants(app.body, ttk.Label))
+
+            cancelled = begin_review("ui-review-cancel")
+            child_button(app.body, "Decide later").invoke()
+            wait(app)
+            app.show_job(cancelled)
+            wait(app)
+            child_button(root, "Cancel generation").invoke()
+            wait(app)
+            assert studio.history(cancelled)["status"] == "cancelled"
+            assert not (parent / "ui-review-cancel").exists()
             root.geometry("900x640")
             root.update()
             assert root.winfo_width() >= 850
@@ -494,6 +540,7 @@ def main() -> None:
                                           "one row per blueprint, numeric version selection, older export",
                                           "GUI and CLI version parity, pinned setup and older generation", "history", "resize",
                                           "result snapshot, elapsed time, project actions, exact JSON and failure recovery",
+                                          "check warnings, output, explicit publication and cancelling from persistent job history",
                                           "metadata import dialog in all themes, cancel, keep, overwrite, edit and search",
                                           "bundled blueprint import from source-folder selection"]}).decode())
         finally:

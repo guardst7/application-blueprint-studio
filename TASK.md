@@ -1,5 +1,14 @@
 # Implementation plan and tracker
 
+## Review generation checks before publication
+
+- Implemented on `main` from `67b49a8`. Studio collects the outcome, reason and bounded output of each generation check. A failed, blocked or skipped check retains the rendered stage for an explicit publication or cancellation decision.
+- New Project shows check warnings in the plan and check results before publication. Decisions remain available in Projects and Generation History. The CLI returns `review-required` with a job ID and review digest and supports confirmed `project publish` and `project cancel` actions.
+- The review applies to the original stage and evidence. ABS revalidates the file inventory, preserves no-overwrite publication, and records accepted checks in the result and history. Certification still requires passing evidence. The database schema and installed blueprint packages are unchanged.
+- Windows verification passed all 44 tests in `python -m unittest discover -s tests -v`, the native `python tests/native_gui.py` and `python tests/native_palettes.py` workflows with `PYTHONPATH=src;tests`, and both seed checks in `python db/verify_databases.py`. The new cases checked incompatible Python, cross-platform staging, stale and modified reviews, and the GUI and CLI publication decisions.
+- A separate CLI run imported the released PWA Interactive Workspace 1.1.0 ZIP into disposable databases and used a PATH without Node. Create returned `review-required` with a blocked `build-and-test` check and no destination directory. The confirmed publish command created the source tree and recorded that check as accepted. Verification is PARTIAL because no native Linux runtime was available.
+- [Design](DESIGN.md#generate) · [Desktop workflow](docs/GUI-DESIGN.md#wizard) · [CLI contract and commands](docs/CLI-SPECIFICATION.md#review-generation-checks)
+
 ## Python Interactive Analytics Studio 1.0.1 launcher correction
 
 - Worked on `main` from `1c3df72`. The reported 1.0.0 project required a pre-existing interpreter and dependencies. Its launch scripts provided no way to create the environment or finish setup after an interruption. The previous launcher verification supplied a prepared interpreter through `ANALYTICS_PYTHON`.

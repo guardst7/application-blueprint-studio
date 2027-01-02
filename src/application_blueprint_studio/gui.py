@@ -21,9 +21,16 @@ from .gui_library import LibraryView
 from .gui_palettes import PaletteView
 from .processes import tool_path
 from .wizard import Wizard, config_command
+from .wizard_result import show_generation_checks
 
 NAVIGATION = ("Home", "Projects", "Blueprint Library", "Color Palette Library", "Settings", "Help")
 HEADING = "Application Blueprint Studio"
+
+
+def _job_status(job: dict) -> str:
+    """Display generation review and warning outcomes in project and history lists."""
+    return {"review-required": "Awaiting review", "warnings": "Generated with warnings"}.get(
+        job.get("verification"), job["status"])
 
 
 class Desktop:
@@ -374,7 +381,7 @@ class Desktop:
         def loaded(items):
             for item in items:
                 table.insert("", "end", iid=item["job_id"], values=(Path(item["destination_path"]).name,
-                    item["blueprint_key"], item["blueprint_version"], item["status"], item["updated_at"][:19]))
+                    item["blueprint_key"], item["blueprint_version"], _job_status(item), item["updated_at"][:19]))
             if not items:
                 ttk.Label(self.body, text="No generated projects yet. Create a project from an available blueprint.", style="Muted.TLabel").pack(anchor="w", pady=10)
         table.bind("<Double-1>", lambda _: self.show_job(table.selection()[0]) if table.selection() else None)
@@ -431,7 +438,7 @@ class Desktop:
             table.delete(*table.get_children())
             for job in result["jobs"]:
                 table.insert("", "end", iid=job["job_id"], values=(Path(job["destination_path"]).name,
-                             job["blueprint_key"], job["blueprint_version"], job["status"], job["updated_at"][:19]))
+                             job["blueprint_key"], job["blueprint_version"], _job_status(job), job["updated_at"][:19]))
 
         def refresh(_=None):
             state = status.get()
@@ -467,6 +474,19 @@ class Desktop:
             area.pack(fill="both", expand=True)
             bar = ttk.Frame(area)
             bar.pack(side="bottom", fill="x", pady=(8, 0))
+            result = value["result"] or {}
+
+            def decision(publish: bool) -> None:
+                def complete(outcome):
+                    window.destroy()
+                    self.show(self.current)
+                    self.status.set("Project generated with warnings" if publish else "Staged project cancelled")
+
+                self.start("Publishing project" if publish else "Cancelling generation",
+                           lambda cancel, notify: self.studio.generation.resolve_review(
+                               job, result["review"], publish=publish, cancel=cancel, notify=notify),
+                           complete, cancellable=publish)
+
             def copy_setup():
                 filename = filedialog.asksaveasfilename(parent=window, defaultextension=".json", initialfile="setup.json")
                 if filename:
@@ -474,11 +494,18 @@ class Desktop:
                     write_new(path, canonical(value["setup"]) + b"\n")
                     self.copy(config_command(self.studio.data, path))
 
-            ttk.Button(bar, text="Save setup and copy CLI command…", command=copy_setup).pack(side="left", padx=(0, 7))
-            ttk.Button(bar, text="Open project folder", state="normal" if value["destination_available"] else "disabled",
-                       command=lambda: self.open_path(Path(value["destination_path"]))).pack(side="left")
+            if result.get("verification") == "review-required" and value["finished_at"] is None:
+                ttk.Button(bar, text="Publish with warnings", style="Primary.TButton",
+                           command=lambda: decision(True)).pack(side="left", padx=(0, 7))
+                ttk.Button(bar, text="Cancel generation", command=lambda: decision(False)).pack(side="left")
+            else:
+                ttk.Button(bar, text="Save setup and copy CLI command…", command=copy_setup).pack(side="left", padx=(0, 7))
+                ttk.Button(bar, text="Open project folder", state="normal" if value["destination_available"] else "disabled",
+                           command=lambda: self.open_path(Path(value["destination_path"]))).pack(side="left")
             ttk.Button(bar, text="Close", command=window.destroy).pack(side="right")
-            self.text(area, value)
+            content = self.scroll_form(area) if result.get("checks") else area
+            show_generation_checks(self, content, result.get("checks", []), host=result.get("host"))
+            self.text(content, value, height=9)
 
         self.work("Reading job evidence", lambda: self.studio.history(job), ready)
 

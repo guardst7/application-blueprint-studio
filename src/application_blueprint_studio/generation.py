@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextlib import suppress
 from dataclasses import dataclass
+import json
 import os
 from pathlib import Path
 import re
 import shutil
 import stat
+from tempfile import TemporaryDirectory
 from threading import Event
 from uuid import uuid4
 
@@ -80,21 +83,37 @@ def _length(path: Path) -> None:
 
 def commands(package: Package, host: str, configured: dict[str, str], *, certification: bool) -> tuple[tuple, tuple]:
     """Resolve only checks applicable to the real host, without starting commands."""
-    if host not in package.manifest["target_platforms"]:
+    supported = host in package.manifest["target_platforms"]
+    if certification and not supported:
         raise StudioError(3, "unsupported-host", "This blueprint has no required checks for the current host.")
     specs = {tool["id"]: tool for tool in package.manifest["tools"]}
     checks = []
     preflight = {}
     for recipe in package.manifest["checks"]:
-        if host not in recipe["platforms"] or (recipe["phase"] != "generation" and not certification):
+        if (supported and host not in recipe["platforms"]) or (recipe["phase"] != "generation" and not certification):
             continue
         name = recipe["tool"]
         tool = specs[name]
         if name not in preflight:
-            path = tool_path(tool["executable"], configured.get(name))
-            preflight[name] = {"tool": name, "executable": str(path), "requirement": tool["requirement"],
-                               "name": tool["executable"]}
-        checks.append({**recipe, "command": [preflight[name]["executable"], *recipe["argv"]]})
+            info = {"tool": name, "executable": None, "requirement": tool["requirement"], "name": tool["executable"]}
+            if supported:
+                try:
+                    info["executable"] = str(tool_path(tool["executable"], configured.get(name)))
+                except StudioError as error:
+                    if certification:
+                        raise
+                    info.update(status="blocked", reason=error.reason,
+                                message=f"{error} This check requires {tool['requirement']}")
+            preflight[name] = info
+        executable = preflight[name]["executable"]
+        check = {**recipe, "command": [executable, *recipe["argv"]] if executable else None}
+        if not supported:
+            check.update(status="skipped", reason="unsupported-host",
+                         message=f"Run this check on {', '.join(recipe['platforms'])}. The current host is {host}.")
+        elif executable is None:
+            info = preflight[name]
+            check.update(status=info["status"], reason=info["reason"], message=info["message"])
+        checks.append(check)
     return tuple(checks), tuple(preflight.values())
 
 
@@ -206,8 +225,9 @@ def materialize(plan: Plan, project: Path, cancel: Event) -> list[dict]:
     return tree
 
 
-def verify_tree(project: Path, expected: list[dict], *, git: bool = False) -> bool:
-    """Compare published/staged bytes and paths with the journaled intended inventory."""
+def verify_tree(project: Path, expected: list[dict], *, git: bool = False,
+                permissions: dict[str, int] | None = None) -> bool:
+    """Compare bytes, paths and any recorded POSIX modes with the journaled inventory."""
     try:
         checked_path(project)
         if not project.is_dir():
@@ -226,6 +246,8 @@ def verify_tree(project: Path, expected: list[dict], *, git: bool = False) -> bo
                     relative = path.relative_to(project).as_posix()
                     if relative == ".git" and git and stat.S_ISDIR(info.st_mode):
                         continue
+                    if permissions is not None and permissions.get(relative) != stat.S_IMODE(info.st_mode):
+                        return False
                     if stat.S_ISDIR(info.st_mode):
                         pending.append(path)
                         actual.append({"path": relative, "kind": "directory", "sha256": None})
@@ -253,62 +275,114 @@ def _check_error(status: str, name: str) -> StudioError:
     return StudioError(6, "check-failed", f"Required check {name} ended with status {status}.")
 
 
-def run_checks(plan: Plan, project: Path, workspace: Path, cancel: Event, notify: Progress,
-               reports: list[dict]) -> dict[str, dict]:
-    """Execute preflight probes and exact reviewed recipes for one materialized sample."""
-    versions = {}
-    for tool in plan.prerequisites:
-        executable = Path(tool["executable"])
-        if tool["name"].lower() == "python":
-            tk = "tk" in tool["requirement"].casefold()
-            code = "import sys, sqlite3, json; "
-            if tk:
-                code += "import tkinter; "
-            code += "print(json.dumps(dict(python=list(sys.version_info[:3]), sqlite=sqlite3.sqlite_version" + (", tk=str(tkinter.TkVersion)" if tk else "") + ")))"
-            argv = [str(executable), "-I", "-S", "-c", code]
-            result = run(argv, workspace, clean_environment(workspace, executable), seconds=15, cancel=cancel)
-            if result.status != "passed":
-                raise _check_error("cancelled" if result.status == "cancelled" else "blocked", tool["tool"])
-            import json
-
-            try:
+def _probe(tool: dict, workspace: Path, cancel: Event) -> tuple[dict, dict | None]:
+    """Return detected versions and any prerequisite diagnostic for an available tool."""
+    executable = Path(tool["executable"])
+    name = tool["name"].lower()
+    required = tool["requirement"]
+    if name == "python":
+        tk = "tk" in required.casefold()
+        code = "import sys, sqlite3, json; "
+        if tk:
+            code += "import tkinter; tkinter.Tcl(); "
+        code += ("print(json.dumps(dict(python=list(sys.version_info[:3]), sqlite=sqlite3.sqlite_version, "
+                 "implementation=sys.implementation.name" + (", tk=str(tkinter.TkVersion)" if tk else "") + ")))")
+        argv = [str(executable), "-I", "-S", "-c", code]
+    elif name == "node":
+        argv = [str(executable), "--version"]
+    else:
+        return {"requirement": required}, None
+    result = run(argv, workspace, clean_environment(workspace, executable), seconds=15, cancel=cancel)
+    if cancel.is_set() or result.status == "cancelled":
+        raise _check_error("cancelled", tool["tool"])
+    if result.status == "passed":
+        try:
+            if name == "node":
+                version = result.output.strip()
+                found = re.fullmatch(r"v?(\d+)\.\d+\.\d+(?:[-+].*)?", version)
+                minimum = re.search(r"Node(?:\.js)?\s+(\d+)\s*(?:or newer|\+)", required, re.I)
+                compatible = found and (minimum is None or int(found[1]) >= int(minimum[1]))
+                if compatible:
+                    return {"node": version}, None
+            else:
                 version = json.loads(result.output)
-                requirement = re.search(r"Python\s+(\d+)\.(\d+)\+", tool["requirement"], re.I)
-                minimum = tuple(map(int, requirement.groups())) if requirement else (3, 12)
-                if tuple(version["python"][:2]) < minimum or tuple(map(int, version["sqlite"].split("."))) < (3, 38):
-                    raise ValueError("unsupported Python or SQLite")
-            except (KeyError, TypeError, ValueError) as exc:
-                raise StudioError(3, "tool-version", "Configured Python must meet the blueprint's Python and SQLite requirements.") from exc
-            versions[tool["tool"]] = version
-        else:
-            versions[tool["tool"]] = {"requirement": tool["requirement"]}
+                limits = re.search(r"Python\s+(\d+)\.(\d+)(?:\s+or\s+(\d+)\.(\d+)|\+)", required, re.I)
+                minimum = (int(limits[1]), int(limits[2])) if limits else (3, 12)
+                actual = tuple(version["python"][:2])
+                compatible = (actual in {minimum, (int(limits[3]), int(limits[4]))}
+                              if limits and limits[3] else actual >= minimum)
+                if (compatible and tuple(map(int, version["sqlite"].split("."))) >= (3, 38)
+                        and ("cpython" not in required.casefold() or version["implementation"] == "cpython")):
+                    return version, None
+        except (KeyError, TypeError, ValueError):
+            pass
+    details = result.as_dict()
+    reason = "tool-version" if result.status == "passed" else "tool-probe"
+    return {}, {**details, "status": "blocked", "reason": reason,
+                "message": f"{tool['tool']} requires {required} See probe output for the detected version or error."}
+
+
+def run_checks(plan: Plan, project: Path, workspace: Path, cancel: Event, notify: Progress,
+               reports: list[dict], *, collect: bool = False) -> dict[str, dict]:
+    """Run reviewed commands and collect all generation outcomes or fail strict verification."""
+    versions, diagnostics = {}, {}
+    tools = {tool["tool"]: tool for tool in plan.prerequisites}
     for check in plan.checks:
-        notify(f"Running {check['id']}")
-        cwd = checked_path(project / check["cwd"])
-        if not cwd.is_dir() or not cwd.is_relative_to(project):
-            raise StudioError(3, "check-cwd", "Required check working directory is unavailable in the generated project.")
-        executable = Path(check["command"][0])
-        result = run(check["command"], cwd, clean_environment(workspace, executable),
-                     seconds=check["timeout_seconds"], cancel=cancel)
-        reports.append({"id": check["id"], "tool": check["tool"], "argv": check["argv"],
-                        "executable": str(executable), "cwd": check["cwd"], **result.as_dict()})
-        if result.status != "passed":
-            raise _check_error(result.status, check["id"])
+        if cancel.is_set():
+            raise _check_error("cancelled", check["id"])
+        name = check["tool"]
+        tool = tools[name]
+        report = {"id": check["id"], "tool": name, "argv": check["argv"], "cwd": check["cwd"],
+                  "executable": tool["executable"], "requirement": tool["requirement"],
+                  "exit_code": None, "duration_ms": 0, "output": "", "truncated": False}
+        if "status" in check:
+            report.update({key: check[key] for key in ("status", "reason", "message")})
+        else:
+            if name not in versions:
+                notify(f"Checking {name} prerequisites")
+                versions[name], diagnostics[name] = _probe(tool, workspace, cancel)
+            if diagnostics[name]:
+                report.update(diagnostics[name])
+            else:
+                cwd = checked_path(project / check["cwd"])
+                if not cwd.is_relative_to(project):
+                    raise StudioError(6, "check-cwd", "A check working directory escapes the generated project.")
+                if not cwd.is_dir():
+                    report.update(status="blocked", reason="check-cwd",
+                                  message="The check working directory is missing from the generated project.")
+                else:
+                    notify(f"Running {check['id']}")
+                    executable = Path(tool["executable"])
+                    execution = run(check["command"], cwd, clean_environment(workspace, executable),
+                                    seconds=check["timeout_seconds"], cancel=cancel)
+                    report.update(execution.as_dict())
+                    if execution.status == "timeout":
+                        report.update(status="failed", reason="check-timeout",
+                                      message=f"The check exceeded its {check['timeout_seconds']}-second limit.")
+                    elif execution.status == "failed":
+                        report.update(reason="check-failed", message=f"The check exited with code {execution.exit_code}.")
+                    elif execution.status == "blocked":
+                        report.update(reason="check-start", message="The check process could not start.")
+        reports.append(report)
+        if cancel.is_set() or report["status"] == "cancelled":
+            raise _check_error("cancelled", check["id"])
+        if not collect and report["status"] != "passed":
+            raise StudioError(3 if report["status"] == "blocked" else 6, report["reason"], report["message"])
     return versions
 
 
-def prepare_git(plan: Plan, project: Path, workspace: Path, cancel: Event) -> None:
+def prepare_git(path: Path | None, options: dict, project: Path, workspace: Path, cancel: Event) -> None:
     """Initialize or commit the staged repository with isolated configuration and no hooks."""
-    if plan.git is None:
+    if path is None:
         return
-    executable = str(plan.git)
-    isolated = clean_environment(workspace, plan.git)
+    executable = str(path)
+    isolated = clean_environment(workspace, path)
     prefix = [executable, "-c", "core.hooksPath=.git/abs-no-hooks", "-c", "commit.gpgsign=false",
               "-c", "core.autocrlf=false"]
 
     def git(args: list[str], *, identity: bool = False) -> str:
         cwd = workspace if identity else project
-        env = clean_environment(workspace, plan.git, git_identity=True) if identity else isolated
+        env = clean_environment(workspace, path, git_identity=True) if identity else isolated
         result = run([*prefix, *args], cwd, env, seconds=20, cancel=cancel)
         if result.status != "passed":
             if identity and result.status == "failed":
@@ -316,7 +390,7 @@ def prepare_git(plan: Plan, project: Path, workspace: Path, cancel: Event) -> No
             raise _check_error(result.status, "Git " + args[0])
         return result.output.strip()
 
-    commit = plan.setup["git"]["initial_commit"]
+    commit = options["initial_commit"]
     if commit:
         name = git(["config", "--global", "--get", "user.name"], identity=True)
         email = git(["config", "--global", "--get", "user.email"], identity=True)
@@ -382,16 +456,21 @@ class Generator:
         stage = plan.destination.parent / (".abs-stage-" + job)
         job_lock = database.directory / (".job-" + job)
         with file_lock(database.lock, exclusive=False, create=False):
+            pending = False
             try:
                 with file_lock(job_lock, exclusive=True):
-                    return self._create(plan, job, stage, cancel, notify)
+                    result = self._create(plan, job, stage, cancel, notify)
+                    pending = result["verification"] == "review-required"
+                    return result
             finally:
-                job_lock.unlink(missing_ok=True)
+                if not pending:
+                    with suppress(OSError):
+                        job_lock.unlink(missing_ok=True)
 
     def _create(self, plan: Plan, job: str, stage: Path, cancel: Event, notify: Progress) -> dict:
-        result = {"job_id": job, "destination": str(plan.destination), "checks": [], "digest": plan.package.digest}
+        result = {"job_id": job, "destination": str(plan.destination), "checks": [], "digest": plan.package.digest,
+                  "host": plan.host, "published": False}
         self.application.start_job(job, plan.setup, plan.destination, stage)
-        published = False
         stage_created = False
         try:
             checked_path(stage.parent)
@@ -404,44 +483,131 @@ class Generator:
             notify("Rendering project")
             tree = materialize(plan, project, cancel)
             self.application.update_job(job, "verifying")
-            result["tools"] = run_checks(plan, project, stage, cancel, notify, result["checks"])
+            result["tools"] = run_checks(plan, project, stage, cancel, notify, result["checks"], collect=True)
             if not verify_tree(project, tree):
                 raise StudioError(6, "check-mutated-project", "Required checks changed the planned project files.")
-            prepare_git(plan, project, stage, cancel)
-            if not verify_tree(project, tree, git=plan.git is not None):
-                raise StudioError(6, "stage-integrity", "Generated project differs from the verified output tree.")
             if os.name != "nt":
                 for item in reversed(plan.outputs):
                     if item.action == "directory" and item.source.mode is not None:
                         (project / item.path).chmod(item.source.mode)
-            result["verification"] = "passed"
+                marker["permissions"] = {
+                    item["path"]: stat.S_IMODE((project / item["path"]).lstat().st_mode) for item in tree
+                }
             result["policy"] = POLICY
-            self.mark(stage, {**marker, "tree": tree, "result": result, "git": plan.git is not None})
-            self.application.update_job(job, "publishing")
-            notify("Publishing verified project")
-            if cancel.is_set():
-                raise StudioError(7, "cancelled", "Operation cancelled before publication.")
-            checked_path(plan.destination.parent)
-            no_replace(project, plan.destination)
-            published = True
-            if not verify_tree(plan.destination, tree, git=plan.git is not None):
+            marker.update(tree=tree, git_executable=str(plan.git) if plan.git else None)
+            if any(check["status"] != "passed" for check in result["checks"]):
+                if cancel.is_set():
+                    raise _check_error("cancelled", job)
+                result["verification"] = "review-required"
+                marker.update(review_pending=True, result=result.copy())
+                self.mark(stage, marker)
+                result["review"] = digest(canonical(marker))
+                self.application.update_job(job, "verifying", result)
+                return result
+            result["verification"] = "passed"
+            return self._publish(stage, marker, result, plan.setup["git"], cancel, notify)
+        except (StudioError, OSError) as error:
+            raise self._failed(error, stage, result, stage_created) from error
+
+    def _publish(self, stage: Path, marker: dict, result: dict, git_options: dict, cancel: Event,
+                 notify: Progress) -> dict:
+        """Publish an intact staged tree and leave a recovery journal if rename succeeded."""
+        job = marker["job"]
+        project, destination = stage / PROJECT_DIR, Path(marker["destination"])
+        tree = marker["tree"]
+        git_path = marker["git_executable"]
+        if cancel.is_set():
+            raise _check_error("cancelled", job)
+        if git_path:
+            with TemporaryDirectory(prefix="git-", dir=stage) as workspace:
+                prepare_git(Path(git_path), git_options, project, Path(workspace), cancel)
+        if not verify_tree(project, tree, git=bool(git_path), permissions=marker.get("permissions")):
+            raise StudioError(6, "stage-integrity", "Generated files changed after verification.")
+        result["published"] = True
+        self.mark(stage, {**marker, "review_pending": False, "result": result, "git": bool(git_path)})
+        self.application.update_job(job, "publishing")
+        notify("Publishing project with warnings" if result["verification"] == "warnings" else "Publishing verified project")
+        if cancel.is_set():
+            raise _check_error("cancelled", job)
+        checked_path(destination.parent)
+        no_replace(project, destination)
+        try:
+            if not verify_tree(destination, tree, git=bool(git_path), permissions=marker.get("permissions")):
                 raise StudioError(5, "publication-integrity", "Published project needs inspection. Its journal was preserved.")
             self.application.update_job(job, "succeeded", result)
-            self._cleanup(stage, job, plan.package.digest)
-            return result
-        except (StudioError, OSError) as error:
-            failure = error if isinstance(error, StudioError) else StudioError(5, "generation-io", "A local generation I/O operation failed.")
-            result.update(error=failure.reason, message=str(failure))
-            if not published:
-                if stage_created:
-                    self._cleanup(stage, job, plan.package.digest)
-                if stage.exists():
-                    result["stage"] = str(stage)
-                self.application.update_job(job, "cancelled" if failure.code == 7 else "failed", result)
-            else:
+        except (StudioError, OSError):
+            result.update(stage=str(stage), publication_pending_recovery=True)
+            raise
+        self._cleanup(stage, job, marker["digest"])
+        return result
+
+    def _failed(self, error: Exception, stage: Path, result: dict, owned: bool = True) -> StudioError:
+        """Record an operation error and clean up only a job-owned unpublished stage."""
+        failure = error if isinstance(error, StudioError) else StudioError(5, "generation-io", "A local generation I/O operation failed.")
+        result.update(error=failure.reason, message=str(failure))
+        if not result.get("publication_pending_recovery"):
+            result.update(published=False)
+            result.pop("review", None)
+            result.pop("accepted_checks", None)
+            if result.get("verification") in {"review-required", "warnings"}:
+                result["verification"] = "incomplete"
+            if owned:
+                self._cleanup(stage, result["job_id"], result["digest"])
+            if stage.exists():
                 result["stage"] = str(stage)
-                result["publication_pending_recovery"] = True
-            raise StudioError(failure.code, failure.reason, str(failure), field=failure.field, data=result) from error
+            self.application.update_job(result["job_id"], "cancelled" if failure.code == 7 else "failed", result)
+        return StudioError(failure.code, failure.reason, str(failure), field=failure.field, data=result)
+
+    @staticmethod
+    def _pending_review(current: dict, marker: dict | None) -> bool:
+        result = current["result"] or {}
+        if (current["status"] != "verifying" or result.get("verification") != "review-required"
+                or not marker or not marker.get("review_pending")):
+            return False
+        return (marker.get("destination") == current["destination_path"]
+                and marker.get("result") == {key: value for key, value in result.items() if key != "review"}
+                and result.get("review") == digest(canonical(marker)))
+
+    def resolve_review(self, job: str, review: str, *, publish: bool, cancel: Event | None = None,
+                       notify: Progress = lambda _: None) -> dict:
+        """Publish or discard the exact staged project identified by the review digest."""
+        if not JOB_NAME.fullmatch(job):
+            raise StudioError(2, "job-id", "Provide the generation job ID from the check result.")
+        database = self.application.database
+        lock = database.directory / (".job-" + job)
+        if self.application.job(job)["finished_at"] is not None:
+            raise StudioError(4, "review-changed", "This generation job was already finalized.")
+        with file_lock(database.lock, exclusive=False, create=False), file_lock(lock, exclusive=True, create=False):
+            current = self.application.job(job)
+            result = current["result"] or {}
+            if current["finished_at"] is not None or result.get("review") != review:
+                raise StudioError(4, "review-changed", "Use the current review digest from an open generation job.")
+            destination = Path(current["destination_path"])
+            stage = Path(current["staging_path"] or ".")
+            marker = (self._owned(stage, job, current["blueprint_digest"])
+                      if stage == destination.parent / (".abs-stage-" + job) else None)
+            if not self._pending_review(current, marker):
+                raise StudioError(4, "review-stage", "The reviewed stage is unavailable or its journal changed. Inspect generation history.")
+            result.pop("review")
+            if not publish:
+                result.update(verification="incomplete", published=False)
+                self.application.update_job(job, "cancelled", result)
+                self._cleanup(stage, job, current["blueprint_digest"])
+            else:
+                checked_path(destination.parent)
+                if os.path.lexists(destination):
+                    raise StudioError(4, "destination-exists", "The destination is occupied. Cancel this review or free the destination.")
+                if not verify_tree(stage / PROJECT_DIR, marker["tree"], permissions=marker.get("permissions")):
+                    raise StudioError(6, "stage-integrity", "The staged files changed. Cancel this review and generate again.")
+                result.update(verification="warnings", accepted_checks=[
+                    {"id": check["id"], "status": check["status"]} for check in result["checks"] if check["status"] != "passed"])
+                try:
+                    result = self._publish(stage, marker, result, current["setup"]["git"], cancel or Event(), notify)
+                except (StudioError, OSError) as error:
+                    raise self._failed(error, stage, result) from error
+        with suppress(OSError):
+            lock.unlink(missing_ok=True)
+        return result
 
     def _cleanup(self, stage: Path, job: str, expected_digest: str) -> bool:
         if self._owned(stage, job, expected_digest) is None:
@@ -472,10 +638,13 @@ class Generator:
                         marker = None
                         if stage == destination.parent / (".abs-stage-" + job):
                             marker = self._owned(stage, job, current["blueprint_digest"])
+                        if self._pending_review(current, marker):
+                            continue
                         report = {"job_id": job, "destination": str(destination), "stage": str(stage)}
                         if (current["status"] == "publishing" and marker and marker.get("tree")
                                 and marker.get("destination") == str(destination) and not (stage / PROJECT_DIR).exists()
-                                and verify_tree(destination, marker["tree"], git=marker.get("git", False))):
+                                and verify_tree(destination, marker["tree"], git=marker.get("git", False),
+                                                permissions=marker.get("permissions"))):
                             report = {**marker["result"], "recovered": True}
                             self.application.update_job(job, "succeeded", report)
                             self._cleanup(stage, job, current["blueprint_digest"])

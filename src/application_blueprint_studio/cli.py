@@ -135,6 +135,10 @@ def parser() -> Parser:
         sub.add_argument("--palette", action="append", metavar="ID")
         sub.add_argument("--default-palette", metavar="ID")
     create.add_argument("--allow-execute", action="store_true")
+    for action in ("publish", "cancel"):
+        decision = command("project", action, approval=True)
+        decision.add_argument("--job", required=True)
+        decision.add_argument("--review", required=True)
     command("history", "list").add_argument("--status", choices=("planned", "generating", "verifying", "publishing",
                                                                "succeeded", "failed", "cancelled", "interrupted"))
     command("history", "show").add_argument("--job", required=True)
@@ -236,6 +240,9 @@ def _dispatch(studio: Studio, args: argparse.Namespace, cancel: Event) -> dict:
             return palettes.remove(args.key)
         return palettes.save(args.source, getattr(args, "key", None))
     if group == "project":
+        if action in {"publish", "cancel"}:
+            authorization(args.confirm)
+            return studio.generation.resolve_review(args.job, args.review, publish=action == "publish", cancel=cancel)
         setup = _load(args.config)
         if args.palette is not None or args.default_palette is not None:
             setup_contract(setup)
@@ -282,10 +289,19 @@ def _dispatch(studio: Studio, args: argparse.Namespace, cancel: Event) -> dict:
 
 
 def _emit(name: str, data: dict, error: StudioError | None, *, machine: bool) -> int:
-    code = error.code if error else 0
+    review = name == "project create" and error is None and data.get("verification") == "review-required"
+    warnings = name == "project publish" and error is None and data.get("verification") == "warnings"
+    code = error.code if error else 3 if review else 0
     status = {0: "succeeded", 3: "blocked", 7: "cancelled"}.get(code, "failed")
     message = str(error) if error else {"project plan": "Plan validated", "project create": "Verified project published"}.get(name, "Operation completed")
     diagnostics = []
+    if review or warnings:
+        status = "review-required" if review else "succeeded"
+        message = "Review the checks before publishing or cancelling the staged project." if review else "Project generated with warnings."
+        diagnostics = [{"severity": "warning", "code": check["reason"], "check_id": check["id"],
+                        "message": check["message"]} for check in data["checks"] if check["status"] != "passed"]
+    elif name == "project cancel" and error is None:
+        status, message = "cancelled", "Staged project cancelled."
     if error:
         entry = {"severity": "error", "code": error.reason, "message": message}
         if error.field:
@@ -295,7 +311,7 @@ def _emit(name: str, data: dict, error: StudioError | None, *, machine: bool) ->
               "operation_id": data.get("job_id") or data.get("verification_id"), "data": data, "diagnostics": diagnostics}
     if machine:
         print(json.dumps(result, ensure_ascii=True, separators=(",", ":"), allow_nan=False))
-    elif error:
+    elif error or review:
         print(message, file=sys.stderr)
         if data:
             print(json.dumps(data, ensure_ascii=True, indent=2), file=sys.stderr)

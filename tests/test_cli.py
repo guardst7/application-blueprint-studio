@@ -11,7 +11,7 @@ import unittest
 from application_blueprint_studio.application import Studio
 from application_blueprint_studio.packages import export_package, validate_entries
 from application_blueprint_studio.processes import platform_id
-from fixture_package import config, fixture, metadata_fixture
+from fixture_package import config, fixture, metadata_fixture, review_fixture
 
 
 class CommandTests(unittest.TestCase):
@@ -21,7 +21,7 @@ class CommandTests(unittest.TestCase):
         self.root = Path(temporary.name)
         self.data = self.root / "data"
 
-    def call(self, *args, code=0):
+    def call(self, *args, code=0, status=None):
         environment = {key: value for key, value in os.environ.items() if key not in {"DISPLAY", "WAYLAND_DISPLAY"}}
         result = subprocess.run([sys.executable, "-m", "application_blueprint_studio", "--data-dir", str(self.data),
                                  "--json", *args], capture_output=True, text=True, env=environment, timeout=30)
@@ -29,8 +29,31 @@ class CommandTests(unittest.TestCase):
         payload = json.loads(result.stdout)
         self.assertEqual(payload["code"], code)
         self.assertEqual(payload["contract_version"], 1)
+        if status is not None:
+            self.assertEqual(payload["status"], status)
         self.assertEqual(result.stderr, "")
         return payload["data"]
+
+    def test_cli_generation_check_review_requires_explicit_decision(self):
+        host = platform_id()
+        self.call("database", "initialize", "--database", "application", "--confirm")
+        self.call("database", "initialize", "--database", "blueprints", "--confirm")
+        archive = self.root / "review.zip"
+        export_package(review_fixture(host), archive, "zip")
+        self.call("blueprint", "import", "--source", str(archive))
+        setup = self.root / "setup.json"
+        setup.write_text(json.dumps(config(self.root, targets=[host])), encoding="utf-8")
+        pending = self.call("project", "create", "--config", str(setup), "--allow-execute",
+                            code=3, status="review-required")
+        self.assertEqual(pending["verification"], "review-required")
+        self.assertEqual([item["status"] for item in pending["checks"]], ["failed", "blocked", "passed"])
+        args = ("--job", pending["job_id"], "--review", pending["review"])
+        self.call("project", "publish", *args, code=8)
+        self.assertFalse((self.root / "example").exists())
+        self.assertEqual(self.call("history", "show", "--job", pending["job_id"])["result"], pending)
+        result = self.call("project", "publish", *args, "--confirm", status="succeeded")
+        self.assertEqual(result["verification"], "warnings")
+        self.assertTrue((self.root / "example" / ".abs-provenance.json").is_file())
 
     def test_headless_doctor_and_errors(self):
         diagnostic = self.call("doctor")

@@ -46,3 +46,16 @@ def metadata_fixture(path, version="1.0.0", *, metadata=None, **options):
         entries.append(Entry(METADATA_FILE, canonical(metadata)))
     export_package(validate_entries(entries), path, "zip" if path.suffix == ".zip" else "directory")
     return path
+
+
+def review_fixture(host, version="1.0.0"):
+    """Build a package with a failed command, missing executable and passing command."""
+    tools = [{"id": "python", "executable": "python", "requirement": "Python 3.12+"},
+             {"id": "missing", "executable": "abs-fixture-missing-runtime", "requirement": "Fixture runtime 2+"}]
+    checks = [{"id": name, "phase": "generation", "platforms": [host], "tool": tool,
+               "argv": [script], "cwd": ".", "timeout_seconds": 15}
+              for name, tool, script in (("test-failure", "python", "fail.py"),
+                                         ("missing-runtime", "missing", "check.py"),
+                                         ("passing", "python", "check.py"))]
+    return validate_entries([*fixture(version, targets=[host], manifest_update={"tools": tools, "checks": checks}),
+                             Entry("templates/fail.py", b"print('Fixture assertion details')\nraise SystemExit(9)\n")])

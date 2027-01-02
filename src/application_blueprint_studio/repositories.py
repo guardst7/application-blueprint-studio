@@ -398,7 +398,8 @@ class ApplicationRepository:
         """Return recent job summaries, or the unfinished jobs needed for recovery."""
         with self.database.connect() as connection:
             sql = """SELECT job_id,blueprint_key,blueprint_version,blueprint_digest,destination_path,
-                staging_path,status,created_at,updated_at FROM generation_jobs"""
+                staging_path,status,created_at,updated_at,
+                json_extract(result_json, '$.verification') AS verification FROM generation_jobs"""
             if unfinished:
                 rows = connection.execute(sql + " WHERE finished_at IS NULL ORDER BY created_at")
             elif status:

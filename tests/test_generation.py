@@ -1,6 +1,7 @@
 """Real end-to-end verification, approval, generation and recovery with a synthetic package."""
 
 from concurrent.futures import ThreadPoolExecutor
+import json
 import os
 from pathlib import Path
 import shutil
@@ -20,7 +21,7 @@ from application_blueprint_studio.packages import validate_entries
 from application_blueprint_studio.processes import clean_environment, platform_id, run
 from application_blueprint_studio.repositories import ApplicationRepository, Database
 from application_blueprint_studio.verification import Verification
-from fixture_package import config, fixture
+from fixture_package import config, fixture, review_fixture
 
 
 class GenerationTests(unittest.TestCase):
@@ -90,6 +91,64 @@ class GenerationTests(unittest.TestCase):
         self.assertEqual(before, {path.relative_to(output): path.read_bytes() for path in output.rglob("*") if path.is_file()})
         self.assertFalse((target / "variant.txt").exists())
         self.assertTrue((target / "empty").is_dir())
+
+    def test_warning_review_keeps_exact_stage_and_enforces_publication_constraints(self):
+        self.library.install(review_fixture(self.host))
+        setup = config(self.root, targets=[self.host])
+        plan = self.generator.plan(setup)
+        self.assertIsNone(plan.checks[1]["command"])
+        outcome = self.generator.create(setup, allow_execute=True)
+        job, review = outcome["job_id"], outcome["review"]
+        self.assertEqual([check["status"] for check in outcome["checks"]], ["failed", "blocked", "passed"])
+        self.assertIn("Fixture assertion details", outcome["checks"][0]["output"])
+        self.assertEqual(outcome["checks"][1]["reason"], "tool-missing")
+        self.assertFalse(plan.destination.exists())
+        self.assertEqual(self.generator.recover(), [])
+        with self.assertRaisesRegex(StudioError, "current review digest"):
+            self.generator.resolve_review(job, "stale", publish=True)
+        plan.destination.mkdir()
+        with self.assertRaisesRegex(StudioError, "destination is occupied"):
+            self.generator.resolve_review(job, review, publish=True)
+        plan.destination.rmdir()
+        stage = Path(self.app.job(job)["staging_path"])
+        source = stage / "project" / "fail.py"
+        contents = source.read_bytes()
+        source.write_bytes(contents + b"# changed after review\n")
+        with self.assertRaisesRegex(StudioError, "staged files changed"):
+            self.generator.resolve_review(job, review, publish=True)
+        self.assertFalse(plan.destination.exists())
+        source.write_bytes(contents)
+        with patch("application_blueprint_studio.generation.run_checks", side_effect=AssertionError("Checks reran")):
+            published = self.generator.resolve_review(job, review, publish=True)
+        self.assertEqual(published["verification"], "warnings")
+        self.assertEqual(published["accepted_checks"], [{"id": "test-failure", "status": "failed"},
+                                                        {"id": "missing-runtime", "status": "blocked"}])
+        self.assertEqual(self.app.job(job)["result"], published)
+        self.assertTrue((plan.destination / "fail.py").is_file())
+        self.assertFalse(stage.exists())
+
+    def test_generate_for_another_host_and_cancel_review(self):
+        target = "linux" if self.host == "windows" else "windows"
+        self.library.install(validate_entries(fixture(targets=[target])))
+        setup = config(self.root, targets=[target])
+        outcome = self.generator.create(setup, allow_execute=True)
+        self.assertEqual([check["status"] for check in outcome["checks"]], ["skipped"])
+        self.assertIn(target, outcome["checks"][0]["message"])
+        cancelled = self.generator.resolve_review(outcome["job_id"], outcome["review"], publish=False)
+        self.assertFalse(cancelled["published"])
+        self.assertEqual(self.app.job(outcome["job_id"])["status"], "cancelled")
+        self.assertFalse(list(self.root.glob(".abs-stage-*")))
+        self.assertFalse((self.root / "example").exists())
+
+    def test_incompatible_python_is_reported_with_detected_version(self):
+        tools = [{"id": "python", "executable": "python", "requirement": "CPython 9.1 or 9.2"}]
+        self.library.install(validate_entries(fixture(targets=[self.host], manifest_update={"tools": tools})))
+        outcome = self.generator.create(config(self.root, targets=[self.host]), allow_execute=True)
+        self.assertFalse(outcome["published"])
+        self.assertEqual(outcome["verification"], "review-required")
+        check = outcome["checks"][0]
+        self.assertEqual((check["status"], check["reason"]), ("blocked", "tool-version"))
+        self.assertEqual(json.loads(check["output"])["python"], list(sys.version_info[:3]))
 
     def test_cancellation_and_recovery_after_successful_rename(self):
         self.activate()

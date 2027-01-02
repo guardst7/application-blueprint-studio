@@ -53,6 +53,10 @@ def config_command(data: Path, setup_path: Path, *, create: bool = True) -> str:
     argv = ["abs-studio", "--data-dir", str(data), "--json", "project", "create" if create else "plan", "--config", str(setup_path)]
     if create:
         argv.append("--allow-execute")
+    return _quote_command(argv)
+
+
+def _quote_command(argv: list[str]) -> str:
     if os.name == "nt":
         return " ".join("'" + item.replace("'", "''") + "'" if any(char.isspace() or char in "'`$;&|<>" for char in item) else item
                         for item in argv)
@@ -457,6 +461,12 @@ class Wizard:
         ttk.Button(controls, text="Save profile…", command=self.save_profile).pack(side="left", padx=(0, 6))
         ttk.Button(controls, text="Copy CLI command", command=self.copy_command).pack(side="left")
         ttk.Button(controls, text="Generate…", command=self.generate).pack(side="right")
+        warnings = [check for check in self.plan["checks"] if check.get("status") in {"blocked", "skipped"}]
+        if warnings:
+            notice = warnings[0]["message"]
+            if len(warnings) > 1:
+                notice = f"{len(warnings)} checks need attention. {notice} See the plan below for all check details."
+            ttk.Label(frame, text=notice, wraplength=650).pack(anchor="w", pady=(0, 8))
         self.app.text(frame, self.plan)
 
     def save_file(self) -> bool:
@@ -475,6 +485,11 @@ class Wizard:
 
     def copy_command(self) -> None:
         """Copy a command referring to the exact saved setup."""
+        if self.step == 5 and self.result.get("verification") == "review-required":
+            self.app.copy(_quote_command(["abs-studio", "--data-dir", str(self.studio.data), "--json",
+                                          "project", "publish", "--job", self.result["job_id"],
+                                          "--review", self.result["review"], "--confirm"]))
+            return
         if self.setup_file is not None or self.save_file():
             self.app.copy(config_command(self.studio.data, self.setup_file))
 
@@ -513,19 +528,38 @@ class Wizard:
 
     def generate(self) -> None:
         """Ask for execution approval, then start the shared generator worker."""
-        if not messagebox.askyesno("Generate verified project", "Run the reviewed checks and publish to the new project folder?", parent=self.app.root):
+        if not messagebox.askyesno("Generate project", "Run the reviewed checks? If a check needs attention, you can review it before publication.",
+                                   parent=self.app.root):
             return
+        self.generation_seconds = None
+        plan = self.plan
+        self._run_generation("Generating project", lambda cancel, notify: self.studio.generation.create(
+            plan["setup"], allow_execute=True, cancel=cancel, notify=notify, reviewed=plan))
+
+    def _resolve_generation(self, publish: bool) -> None:
+        """Finish a staged generation without rerunning its checks."""
+        job, review = self.result["job_id"], self.result["review"]
+        self._run_generation("Publishing project" if publish else "Cancelling generation",
+                             lambda cancel, notify: self.studio.generation.resolve_review(
+                                 job, review, publish=publish, cancel=cancel, notify=notify),
+                             cancelling=not publish)
+
+    def _run_generation(self, label, operation, *, cancelling: bool = False) -> None:
+        """Run generation or a review decision and render its terminal or staged result."""
+        previous_seconds = self.generation_seconds or 0
+        previous_result = self.result if self.step == 5 else None
         self.step = 4
         self.show()
-        self.generation_seconds = None
-        setup = deepcopy(self.plan["setup"])
+        setup = self.plan["setup"]
         preferences = {"repository_parent": setup["repository_parent"], "author": setup["project"]["author"]}
 
         def create(cancel, notify):
             started = monotonic()
-            result = self.studio.generation.create(setup, allow_execute=True, cancel=cancel, notify=notify, reviewed=self.plan)
-            seconds = monotonic() - started
-            if result.get("publication_pending_recovery") or result.get("verification") != "passed":
+            result = operation(cancel, notify)
+            seconds = previous_seconds + monotonic() - started
+            if cancelling:
+                return {**result, "status": "cancelled"}, seconds, None
+            if result.get("verification") not in {"passed", "warnings"}:
                 return result, seconds, None
             try:
                 self.studio.application.save_settings(preferences)
@@ -541,12 +575,16 @@ class Wizard:
                 self.app.status.set(f"Project generated. Could not remember project defaults. {settings_error}")
 
         def failed(error):
-            self.result = {"status": "blocked" if getattr(error, "code", 0) == 3 else "cancelled" if getattr(error, "code", 0) == 7 else "failed",
-                           "message": str(error), **getattr(error, "data", {})}
+            details = getattr(error, "data", {})
+            if previous_result and previous_result.get("review") and not details:
+                self.result = {**previous_result, "message": str(error)}
+            else:
+                self.result = {"status": "blocked" if getattr(error, "code", 0) == 3 else "cancelled" if getattr(error, "code", 0) == 7 else "failed",
+                               "message": str(error), **details}
             self.step = 5
             self.show()
 
-        self.app.start("Generating project", create, complete, failed)
+        self.app.start(label, create, complete, failed, cancellable=not cancelling)
 
     def running(self, frame: ttk.Frame) -> None:
         """Report that generation is running in the background."""
@@ -555,7 +593,7 @@ class Wizard:
     def finished(self, frame: ttk.Frame) -> None:
         """Render the reviewed project and pinned blueprint alongside actual run evidence."""
         ResultView(self.app, frame, self.plan, self.blueprint_metadata, self.result, self.generation_seconds,
-                   copy_command=self.copy_command, back_to_review=self._return_to_review)
+                   copy_command=self.copy_command, back_to_review=self._return_to_review, resolve=self._resolve_generation)
 
     def _return_to_review(self) -> None:
         self.step = 3

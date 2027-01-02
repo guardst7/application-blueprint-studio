@@ -1,5 +1,11 @@
 # Handoff
 
+## Review generation checks before publication
+
+New Project shows each check's status and reason, with **View output** for captured diagnostics. If any check needs attention, choose **Publish with warnings**, **Cancel generation**, or **Decide later**. Open a pending job in Projects or Generation History to resume. The published result and job history show the accepted checks.
+
+In JSON mode, `project create --allow-execute --config PATH` returns `review-required` when a decision is needed. Use the returned job ID and review digest with `project publish --confirm --job ID --review DIGEST` or `project cancel --confirm --job ID --review DIGEST`. Both commands apply to the existing stage. [CLI contract and examples](docs/CLI-SPECIFICATION.md#review-generation-checks)
+
 ## Python Interactive Analytics Studio 1.0.1
 
 The checkout library includes **Python Interactive Analytics Studio 1.0.1**. Select it in **New Project**, then start the generated app with `launch-windows.bat` or `./launch-linux.sh`. First launch creates `.venv` and installs the pinned wheels. The generated README covers offline wheels and recovery. The original 1.0.0 project remains available for comparison.

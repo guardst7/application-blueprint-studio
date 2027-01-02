@@ -1,5 +1,13 @@
 # Implementation plan and tracker
 
+## Studio color palette preference
+
+- Implemented on `main` from `17fceeb`. Settings → General uses the Color Palette Library's compatible palette IDs for a live Studio appearance preference. The picker saves immediately in the existing application preferences table. Home restores the selection after startup, and the built-in theme remains available when a saved palette is missing or incompatible.
+- Applied the installed tokens to the desktop's shared styles, text and list controls, with contrast checks on the base colors and fallbacks for optional roles. Updating or removing the active palette refreshes Studio. Generation continues to resolve palettes from each project's own setup.
+- Extended the native palette integration test for selection, library updates, removal fallback, built-in reset, persistence in a new Tk instance, and independent project palette generation. [Desktop design](docs/GUI-DESIGN.md)
+- Captured Studio with Forest Mint Dark selected from a disposable copy of the installed palette library. The palette applied immediately, and the preference stored the expected library ID. A fresh Windows process reopened the same workspace and restored the palette on Home. [Windows capture](artifacts/evidence/studio-color-palette-windows.png)
+- Windows passed all 44 regressions with `python -m unittest discover -s tests -v`, `python tests/native_palettes.py` and `python tests/native_gui.py` with `PYTHONPATH=src;tests`, and both seed checks with `python db/verify_databases.py`. Verification is PARTIAL across platforms because native Linux was unavailable.
+
 ## Human-readable New Project review plan
 
 - Implemented on `main` from `cda0977`. Replaced the wizard's raw review JSON with a destination card, project and blueprint summaries, preflight check rows and selected options and palettes. Kept the wizard actions in a fixed footer, with **Generate** as the primary action.

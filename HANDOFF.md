@@ -1,5 +1,9 @@
 # Handoff
 
+## Studio color palette
+
+In **Settings → General**, choose **Studio color palette**. Studio applies and saves the palette as soon as it is selected. **Built-in theme** restores the existing theme preference. If a selected palette is unavailable, Studio uses the built-in theme and explains the fallback in Settings. [Windows capture](artifacts/evidence/studio-color-palette-windows.png) · [Desktop design](docs/GUI-DESIGN.md)
+
 ## New Project review plan
 
 Open **New Project** and proceed to **Review plan**. Confirm the destination, project and blueprint summaries, selected options and palettes, and check preflight. **Pending** checks run after **Generate**. Blocked and skipped checks show their reasons beside the status. **Technical details** contains the planned files, exact commands, digest and plan JSON. Use **Copy CLI command** there to copy the generation command for the saved setup. [Windows capture](artifacts/evidence/new-project-review-plan-windows.png) · [Wizard design](docs/GUI-DESIGN.md#wizard)

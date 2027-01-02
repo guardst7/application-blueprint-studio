@@ -14,6 +14,10 @@ Practical desktop workspace, native controls and responsive/resizable layouts. N
 - Settings: General preferences and a separate Administration area for database status, integrity, backup, restore, explicit initialization, migrations and runtime diagnostics.
 - Help: concise workflow and recovery guidance, version, licenses and developer documentation.
 
+In **Settings → General**, **Studio color palette** lists compatible palettes from the Color Palette Library. Selecting a palette applies it immediately and saves its library ID in Studio's application preferences. **Built-in theme** restores the System, Light or Dark preference. Studio restores the selection on startup, uses the built-in theme if the palette is unavailable, and can apply the same ID again when its package becomes available. The Studio selection and the palettes selected in New Project are independent.
+
+Studio palettes use sRGB and require readable `background`, `surface` and `text` colors. The desktop uses optional roles such as `primary`, `onPrimary`, `primaryHover`, `selection`, `textMuted` and `border` where applicable, with readable fallbacks. The Color Palette Library continues to manage packages for generated projects regardless of their eligibility for Studio.
+
 At first launch, the application lifecycle initializes both databases only after establishing a fresh data directory. A durable initialization marker permits safe continuation after an interrupted setup. Established data directories with a missing database open recovery and never receive a silent replacement. Startup work runs asynchronously while the window displays a short progress state.
 
 ## Wizard

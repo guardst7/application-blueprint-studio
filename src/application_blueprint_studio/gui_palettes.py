@@ -141,13 +141,32 @@ class PaletteView:
     def import_package(self, palette_id: str | None = None) -> None:
         source = filedialog.askdirectory(parent=self.app.root, mustexist=True, title="Select palette package")
         if source:
-            def ready(row):
+            active = self.app.saved_settings.get("studio_palette")
+
+            def save():
+                row = self.library.save(Path(source), palette_id)
+                return row, self.app.studio.appearance() if row["palette_id"] == active else None
+
+            def ready(result):
+                row, appearance = result
+                if appearance:
+                    self.app.apply_appearance(appearance)
                 self.query.set("")
                 self.refresh(row["palette_id"])
-            self.app.work("Updating palette" if palette_id else "Importing palette",
-                          lambda: self.library.save(Path(source), palette_id), ready)
+            self.app.work("Updating palette" if palette_id else "Importing palette", save, ready)
 
     def remove(self) -> None:
         palette_id = self.selected
         if palette_id and messagebox.askyesno("Remove palette", f"Remove {palette_id} from the library?", parent=self.app.root):
-            self.app.work("Removing palette", lambda: self.library.remove(palette_id), lambda _: self.refresh())
+            active = palette_id == self.app.saved_settings.get("studio_palette")
+
+            def remove():
+                self.library.remove(palette_id)
+                return self.app.studio.appearance() if active else None
+
+            def removed(appearance):
+                if appearance:
+                    self.app.apply_appearance(appearance)
+                self.refresh()
+
+            self.app.work("Removing palette", remove, removed)

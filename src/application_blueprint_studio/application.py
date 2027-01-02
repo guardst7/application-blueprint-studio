@@ -21,6 +21,7 @@ from .packages import export_package, load_package
 from .palettes import PaletteLibrary
 from .processes import platform_id, tool_path
 from .repositories import ApplicationRepository, Database
+from .studio_colors import studio_palette_issue
 from .verification import Verification, authorization
 
 
@@ -171,6 +172,11 @@ class Studio:
         """Validate stored settings before they can affect any future operation."""
         if key == "theme" and isinstance(value, str) and value in {"system", "light", "dark"}:
             pass
+        elif key == "studio_palette" and (value is None or isinstance(value, str)):
+            if value is not None:
+                palette = self.palettes.show(value)
+                if issue := studio_palette_issue(palette["tokens"]):
+                    raise StudioError(2, "studio-palette", f"This palette is incompatible with Studio ({issue}).")
         elif key == "repository_parent" and isinstance(value, str):
             path = checked_path(Path(value))
             if not path.is_dir():
@@ -184,6 +190,20 @@ class Studio:
             raise StudioError(2, "setting-value", "Setting key or value is unsupported.")
         self.application.save_setting(key, value)
         return {"key": key, "value": value}
+
+    def appearance(self, *, include_choices: bool = False) -> tuple[dict, dict[str, dict]]:
+        """Resolve the saved palette and optionally list compatible installed choices."""
+        settings = self.application.settings()
+        selected = settings.get("studio_palette")
+        if not include_choices and not selected:
+            return settings, {}
+        try:
+            rows = self.palettes.list()
+        except StudioError:
+            # The built-in appearance keeps Settings and database recovery usable.
+            return settings, {}
+        return settings, {row["palette_id"]: row["tokens"] for row in rows
+                          if (include_choices or row["palette_id"] == selected) and not studio_palette_issue(row["tokens"])}
 
     def history(self, job: str | None = None, status: str | None = None) -> dict:
         """Read historic operations without requiring the original library snapshot."""

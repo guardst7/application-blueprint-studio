@@ -64,6 +64,12 @@ def _luminance(color: str) -> float:
     return sum(channel * weight for channel, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
 
 
+def contrast_ratio(first: str, second: str) -> float:
+    """Return the WCAG contrast ratio for two six-digit sRGB colors."""
+    low, high = sorted((_luminance(first), _luminance(second)))
+    return (high + 0.05) / (low + 0.05)
+
+
 def incompatibility(capability: dict, tokens: dict) -> str | None:
     """Explain the first color-space, required-role, or text-contrast mismatch."""
     if tokens.get("colorSpace", "sRGB").casefold() != "srgb":
@@ -72,8 +78,7 @@ def incompatibility(capability: dict, tokens: dict) -> str | None:
     if missing := sorted(set(capability["required_roles"]) - colors.keys()):
         return f"missing roles: {', '.join(missing)}"
     for first, second in capability.get("contrast_pairs", []):
-        low, high = sorted((_luminance(colors[first]), _luminance(colors[second])))
-        if (high + 0.05) / (low + 0.05) < 4.5:
+        if contrast_ratio(colors[first], colors[second]) < 4.5:
             return f"{first} and {second} need a contrast ratio of at least 4.5:1"
     return None
 

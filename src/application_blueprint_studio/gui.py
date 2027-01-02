@@ -20,6 +20,7 @@ from .filesystem import checked_path, write_new
 from .gui_library import LibraryView
 from .gui_palettes import PaletteView
 from .processes import tool_path
+from .studio_colors import studio_colors
 from .wizard import Wizard, config_command
 from .wizard_result import show_generation_checks
 
@@ -81,19 +82,13 @@ class Desktop:
         if initial:
             self.show("Home")
 
-    def apply_theme(self, preference: str) -> None:
-        """Apply an accessible light or dark palette, with a native system fallback."""
+    def apply_theme(self, preference: str, tokens: dict | None = None) -> None:
+        """Apply Studio colors to existing and subsequently created desktop controls."""
         style = ttk.Style(self.root)
-        if preference == "dark":
-            colors = dict(background="#171c24", text="#edf2f7", field="#232b36", accent="#3976aa",
-                          muted="#aab6c4", border="#394453", sidebar="#11161d",
-                          removed="#402b32", added="#243d34", warning="#3d3222", warning_text="#f8dfb0")
-        else:
-            colors = dict(background="#f5f7fa", text="#1c2835", field="#ffffff", accent="#1769aa",
-                          muted="#596979", border="#d5dde6", sidebar="#eaf0f6",
-                          removed="#fbe9e9", added="#e6f4ea", warning="#fff2d8", warning_text="#67430f")
-        styles = style.theme_names()
-        native = next((name for name in ("vista", "xpnative", "default") if name in styles), "clam")
+        colors = studio_colors(preference, tokens)
+        if self.palette == colors:
+            return
+        previous = self.palette
         # The clam theme honors the shared foreground/background and focus tokens
         # consistently; native themes can silently discard ttk button colors.
         style.theme_use("clam")
@@ -105,21 +100,71 @@ class Desktop:
         style.configure("View.TLabel", font=("TkDefaultFont", 16, "bold"))
         style.configure("Heading.TLabel", font=("TkDefaultFont", 11, "bold"))
         style.configure("Muted.TLabel", foreground=colors["muted"])
-        style.configure("Primary.TButton", padding=(12, 8), foreground="white", background=colors["accent"], font=("TkDefaultFont", 10, "bold"))
-        style.map("Primary.TButton", foreground=[("disabled", colors["muted"]), ("!disabled", "white")],
-                  background=[("disabled", colors["sidebar"]), ("active", colors["accent"]), ("!disabled", colors["accent"])])
-        style.configure("TButton", padding=(9, 4), foreground=colors["text"], background=colors["field"])
+        style.configure("Primary.TButton", padding=(12, 8), foreground=colors["on_accent"], background=colors["accent"],
+                        bordercolor=colors["border"], font=("TkDefaultFont", 10, "bold"))
+        style.map("Primary.TButton", foreground=[("disabled", colors["muted"]), ("!disabled", colors["on_accent"])],
+                  background=[("disabled", colors["field"]), ("active", colors["hover"]), ("!disabled", colors["accent"])])
+        style.configure("TButton", padding=(9, 4), foreground=colors["text"], background=colors["field"],
+                        bordercolor=colors["border"], lightcolor=colors["border"], darkcolor=colors["border"])
         style.configure("Navigation.TButton", anchor="w", padding=(10, 7))
         style.configure("TCheckbutton", background=colors["background"], foreground=colors["text"])
+        style.map("TCheckbutton", indicatorbackground=[("selected", colors["accent"]), ("!selected", colors["field"])],
+                  indicatorforeground=[("selected", colors["on_accent"]), ("!selected", colors["text"])])
         style.configure("Treeview", background=colors["field"], foreground=colors["text"], fieldbackground=colors["field"])
         style.configure("Treeview.Heading", background=colors["sidebar"], foreground=colors["text"], padding=(7, 6))
-        style.map("Treeview", background=[("selected", colors["accent"])], foreground=[("selected", "white")])
-        style.map("TButton", background=[("active", colors["accent"])], foreground=[("active", "white")])
-        style.configure("TEntry", fieldbackground=colors["field"], foreground=colors["text"])
-        style.configure("TCombobox", fieldbackground=colors["field"], foreground=colors["text"])
-        style.configure("TLabelframe", background=colors["background"], foreground=colors["text"])
+        style.map("Treeview", background=[("selected", colors["selection"])], foreground=[("selected", colors["on_selection"])])
+        style.map("TButton", background=[("active", "!disabled", colors["hover"])],
+                  foreground=[("disabled", colors["muted"]), ("active", colors["on_accent"])])
+        for name in ("TEntry", "TCombobox"):
+            style.configure(name, fieldbackground=colors["field"], foreground=colors["text"],
+                            selectbackground=colors["selection"], selectforeground=colors["on_selection"],
+                            insertcolor=colors["text"], bordercolor=colors["border"], lightcolor=colors["border"],
+                            darkcolor=colors["border"])
+            style.map(name, fieldbackground=[("readonly", colors["field"]), ("disabled", colors["sidebar"])],
+                      foreground=[("disabled", colors["muted"]), ("readonly", colors["text"])])
+        style.configure("TCombobox", background=colors["field"], arrowcolor=colors["text"])
+        style.configure("TNotebook", background=colors["background"], bordercolor=colors["border"],
+                        lightcolor=colors["border"], darkcolor=colors["border"])
+        style.configure("TNotebook.Tab", background=colors["sidebar"], foreground=colors["text"],
+                        bordercolor=colors["border"], lightcolor=colors["border"], darkcolor=colors["border"])
+        style.map("TNotebook.Tab", background=[("selected", colors["field"]), ("active", colors["sidebar"])])
+        for name in ("Vertical.TScrollbar", "Horizontal.TScrollbar"):
+            style.configure(name, background=colors["border"], troughcolor=colors["field"], arrowcolor=colors["text"])
+            style.map(name, background=[("active", colors["sidebar"])])
+        style.configure("TLabelframe", background=colors["background"], foreground=colors["text"],
+                        bordercolor=colors["border"], lightcolor=colors["border"], darkcolor=colors["border"])
         style.configure("TLabelframe.Label", background=colors["background"], foreground=colors["text"])
         self.root.configure(background=colors["background"])
+        text_colors = dict(background=colors["field"], foreground=colors["text"],
+                           selectbackground=colors["selection"], selectforeground=colors["on_selection"])
+        for option, value in (("background", colors["field"]), ("foreground", colors["text"]),
+                              ("selectBackground", colors["selection"]), ("selectForeground", colors["on_selection"])):
+            for class_name in ("Listbox", "Text"):
+                self.root.option_add(f"*{class_name}.{option}", value)
+        self.root.option_add("*Text.insertBackground", colors["text"])
+
+        def repaint(parent):
+            for widget in parent.winfo_children():
+                if isinstance(widget, tk.Text):
+                    role = next((role for role in ("added", "removed")
+                                 if widget.cget("background") == previous.get(role)), "field")
+                    widget.configure(**{**text_colors, "background": colors[role]}, insertbackground=colors["text"])
+                elif isinstance(widget, tk.Listbox):
+                    widget.configure(**text_colors)
+                elif isinstance(widget, (tk.Canvas, tk.Toplevel)):
+                    widget.configure(background=colors["background"])
+                repaint(widget)
+
+        repaint(self.root)
+
+    def apply_appearance(self, appearance: tuple[dict, dict[str, dict]]) -> None:
+        """Apply the saved Studio preference, falling back to its built-in theme."""
+        self.saved_settings, choices = appearance
+        selected = self.saved_settings.get("studio_palette")
+        tokens = choices.get(selected) if isinstance(selected, str) else None
+        self.apply_theme(self.saved_settings.get("theme", "system"), tokens)
+        if selected and tokens is None:
+            self.status.set("The saved Studio palette is unavailable. Using the built-in theme.")
 
     def show(self, page: str) -> None:
         """Navigate without waiting for I/O on the Tk event loop."""
@@ -153,7 +198,8 @@ class Desktop:
         frame = ttk.Frame(parent)
         frame.pack(fill="both", expand=True)
         area = tk.Text(frame, height=height, wrap="word", padx=10, pady=8, relief="solid", borderwidth=1,
-                       background=self.palette["field"], foreground=self.palette["text"], selectbackground=self.palette["accent"])
+                       background=self.palette["field"], foreground=self.palette["text"],
+                       selectbackground=self.palette["selection"], selectforeground=self.palette["on_selection"])
         bar = ttk.Scrollbar(frame, orient="vertical", command=area.yview)
         bar.pack(side="right", fill="y")
         area.pack(side="left", expand=True, fill="both")
@@ -349,13 +395,13 @@ class Desktop:
         table = self.table(recent, ("Project", "Blueprint", "Status", "Last activity (UTC)"), (240, 170, 120, 185))
 
         def fetch():
-            settings = self.studio.application.settings()
+            appearance = self.studio.appearance()
             self.studio.generation.recover()
-            return self.studio.application.jobs()[:8], settings
+            return self.studio.application.jobs()[:8], appearance
 
         def ready(result):
-            jobs, self.saved_settings = result
-            self.apply_theme(self.saved_settings.get("theme", "system"))
+            jobs, appearance = result
+            self.apply_appearance(appearance)
             for job in jobs:
                 table.insert("", "end", iid=job["job_id"], values=(Path(job["destination_path"]).name,
                              job["blueprint_key"], job["status"], job["updated_at"][:19]))
@@ -553,10 +599,53 @@ class Desktop:
         preferences = ttk.LabelFrame(general, text="Preferences", padding=9)
         preferences.pack(fill="x")
         preferences.columnconfigure(1, weight=1)
+        ttk.Label(preferences, text="Studio color palette").grid(row=0, column=0, sticky="w", padx=(0, 10), pady=3)
+        palette_picker = ttk.Combobox(preferences, state="disabled", values=("Built-in theme",))
+        palette_picker.current(0)
+        palette_picker.grid(row=0, column=1, sticky="ew", pady=3)
+        palette_notice = ttk.Label(preferences, style="Muted.TLabel", wraplength=520)
+        palette_notice.grid(row=1, column=1, sticky="w", pady=(0, 4))
+        palette_ids = [None]
+
+        def refresh_picker(appearance):
+            self.apply_appearance(appearance)
+            _, choices = appearance
+            palette_ids[:] = [None, *choices]
+            palette_picker.configure(values=("Built-in theme", *(f"{item['name']} ({key})" for key, item in choices.items())),
+                                     state="readonly")
+            selected = self.saved_settings.get("studio_palette")
+            palette_picker.current(palette_ids.index(selected) if selected in palette_ids else 0)
+            if selected and selected not in choices:
+                palette_notice.configure(text=f"Saved palette ‘{selected}’ is unavailable. Studio is using the built-in theme.")
+            elif not choices:
+                palette_notice.configure(text="Import a compatible palette in the Color Palette Library to use it here.")
+            else:
+                palette_notice.configure(text="Palette changes are saved immediately.")
+
+        def select_palette(_):
+            index = palette_picker.current()
+            if index < 0:
+                return
+            choice = palette_ids[index]
+            palette_picker.configure(state="disabled")
+
+            def persist_palette():
+                self.studio.save_setting("studio_palette", choice)
+                return self.studio.appearance(include_choices=True)
+
+            def failed(error):
+                palette_picker.configure(state="readonly")
+                previous = self.saved_settings.get("studio_palette")
+                palette_picker.current(palette_ids.index(previous) if previous in palette_ids else 0)
+                self.failure(error)
+
+            self.work("Saving Studio palette", persist_palette, refresh_picker, failed)
+
+        palette_picker.bind("<<ComboboxSelected>>", select_palette)
         fields = {}
-        labels = (("theme", "Interface theme"), ("operator", "Approving operator"), ("repository_parent", "Default repository parent"),
+        labels = (("theme", "Built-in theme"), ("operator", "Approving operator"), ("repository_parent", "Default repository parent"),
                   ("python", "Approved Python executable"), ("git", "Approved Git executable"))
-        for index, (key, label) in enumerate(labels):
+        for index, (key, label) in enumerate(labels, start=2):
             ttk.Label(preferences, text=label).grid(row=index, column=0, sticky="w", padx=(0, 10), pady=3)
             variable = tk.StringVar(preferences)
             fields[key] = variable
@@ -591,14 +680,14 @@ class Desktop:
         ttk.Label(administration, text="Version 1 package limits: 20,000 entries, 32 MiB per file, 256 MiB uncompressed.", wraplength=690).pack(anchor="w", pady=(8, 0))
         ttk.Label(administration, text="Generation requires approval of reviewed native commands. Certification requires all declared platform evidence.", wraplength=690).pack(anchor="w", pady=(4, 0))
 
-        def ready(settings):
-            self.saved_settings = settings
-            self.apply_theme(settings.get("theme", "system"))
+        def ready(appearance):
+            refresh_picker(appearance)
+            settings = self.saved_settings
             for key, item in fields.items():
                 item.set(settings.get("tool_paths", {}).get(key, "") if key in {"python", "git"} else settings.get(key, "system" if key == "theme" else ""))
             save_button.configure(state="normal")
 
-        self.work("Reading preferences", self.studio.application.settings, ready,
+        self.work("Reading preferences", lambda: self.studio.appearance(include_choices=True), ready,
                   lambda error: self.status.set(str(error)))
 
     def help(self) -> None:

@@ -1,11 +1,42 @@
 @echo off
 setlocal EnableExtensions DisableDelayedExpansion
-set "python=%~dp0.venv\Scripts\python.exe"
-if not exist "%python%" (
-    >&2 echo Project Python environment missing. From the project directory, run:
-    >&2 echo   py -3.13 -m venv .venv
-    >&2 echo   .venv\Scripts\python.exe -m pip install -r requirements.txt
-    exit /b 1
+set "root=%~dp0"
+set "setup=%root%scripts\setup_environment.py"
+set "python=%root%.venv\Scripts\python.exe"
+if not exist "%python%" goto find_python
+"%python%" -I -B "%setup%" --check-venv >nul 2>&1
+if not errorlevel 1 (
+    "%python%" -I -B "%setup%"
+    goto ready
 )
-"%python%" -I -B "%~dp0scripts\run.py" %*
+
+:find_python
+for %%P in (py.exe) do set "launcher=%%~$PATH:P"
+if not defined launcher goto path_python
+"%launcher%" -3.13 -I -B "%setup%" --check-python >nul 2>&1
+if not errorlevel 1 (
+    "%launcher%" -3.13 -I -B "%setup%"
+    goto ready
+)
+"%launcher%" -3.12 -I -B "%setup%" --check-python >nul 2>&1
+if not errorlevel 1 (
+    "%launcher%" -3.12 -I -B "%setup%"
+    goto ready
+)
+
+:path_python
+for %%P in (python.exe) do set "base_python=%%~$PATH:P"
+if not defined base_python goto python_missing
+if /i "%base_python%"=="%LOCALAPPDATA%\Microsoft\WindowsApps\python.exe" goto python_missing
+"%base_python%" -I -B "%setup%" --check-python
+if errorlevel 1 goto python_missing
+"%base_python%" -I -B "%setup%"
+
+:ready
+if errorlevel 1 exit /b %errorlevel%
+"%python%" -I -B "%root%scripts\run.py" %*
 exit /b %errorlevel%
+
+:python_missing
+>&2 echo Install CPython 3.12 or 3.13 with SQLite 3.38+ and make py.exe or python.exe available on PATH.
+exit /b 1

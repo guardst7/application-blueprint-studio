@@ -88,6 +88,16 @@ docs/ scripts/
 ```
 Use only dependencies justified for the starter. Baseline functionality mandatory; first options demonstrate schema-driven customization (initial_theme light/dark/system and include_demo_data boolean), no feature combinations added unless validated. Core shell/theme/logging/settings etc must work regardless of demo option. License choice uses approved bundled license texts with applicable attribution; project license cannot erase existing third-party notices. Render identifiers and metadata safely, test quotes/Unicode names. Native and packaged smoke required for blueprint certification on both platforms. Generation checks should be headless compile/import and application test suite; certification checks also prove native GUI and package behavior.
 
+## Verify the first launch of generated projects
+
+Use the exact versioned package you intend to deliver. Import it into a disposable ABS library and generate a new project through the normal wizard or CLI. Generation checks can compile and validate sources without installing dependencies. They establish that ABS can publish the project.
+
+For desktop and local web blueprints that ship a launch script, start the documented public launcher directly on a fresh output folder. Use only the advertised host prerequisites and a clean launch environment. For Python, start with no project `.venv`, no preinstalled app dependencies in the host interpreter, and no developer interpreter override. A pinned dependency install belongs in the generated launch workflow where first launch needs it. A local offline wheelhouse is valid when the public launcher performs the install itself. If a real configuration file is required, ship safe defaults or have the launcher create one and document the fields and source. A Python virtual environment (`.venv`) and a dotenv file (`.env`) serve different purposes.
+
+Run the public launcher from outside its folder to catch working-directory assumptions. Verify an actual application action through the running interface, such as navigation and a database-backed workflow. Check subsequent startup without network and persistence after restart. For a bootstrap that installs dependencies, simulate a failed or incomplete installation in a disposable project and check the next run repairs it, or gives an actionable diagnostic for a genuinely missing prerequisite.
+
+Record the platform and interpreter, exact package digest, setup, launcher command, first-run state, install source, observed runtime behavior, and recovery results. Record pre-provisioned developer or test environments as separate checks. A successful launch after manually preparing the runtime is evidence for the prepared environment only. Keep an automated clean-launch recipe with the blueprint when practical. See the [analytics web first-launch verifier](../../blueprints/python-interactive-analytics-studio-web/verify_first_launch.py).
+
 ## Add a future blueprint
 1. Confirm owner authorized exactly the framework, platforms, and features. Create independent work directory/branch; inspect baseline tests. New blueprint does not alter existing versions.
 2. Read contract/schema; check actual SDK versions, licensing, build/test tooling on each target. Document genuine prerequisites and unsupported combinations.

@@ -1,5 +1,11 @@
 # Handoff
 
+## Python Interactive Analytics Studio Web 1.0.2 first launch
+
+Version 1.0.2 is installed in the checkout library. In **New Project**, choose **Python Interactive Analytics Studio Web 1.0.2**, generate, and run `launch_windows.bat` or `./launch_linux.sh`. The launcher prepares the private environment on first use. See the generated README for offline wheels and diagnostics.
+
+The existing `C:\Repos\web-anlalytics-test-1` was repaired in place by provisioning its missing environment. Its original launcher served the dashboard and a filtered CSV. [Import ZIP](artifacts/blueprints/python-interactive-analytics-studio-web-1.0.2.zip) · [Verification](artifacts/evidence/python-interactive-analytics-studio-web/1.0.2/VERIFICATION.md) · [First-launch guide](docs/blueprint-development/BLUEPRINT-DEVELOPER-GUIDE.md#verify-the-first-launch-of-generated-projects)
+
 ## Python Interactive Analytics Studio Web 1.0.1
 
 The checkout library includes **Python Interactive Analytics Studio Web 1.0.1**. Select it in **New Project**. The generated README shows how to prepare a local Python environment, start the loopback server, and use the analytics workspaces. The first launch seeds 8,709 observations. **Component gallery** provides the 24 reusable examples. Use **Settings** to preview an import and **Export CSV** to download the current scope and its query context.

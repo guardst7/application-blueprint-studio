@@ -6,27 +6,12 @@ This local web application explores a synthetic operations dataset. First launch
 
 ## Launch
 
-Create the project environment and install the pinned dependencies once. Run the following from the generated folder.
+Run the generated launcher from the project folder. On Windows, double-click `launch_windows.bat` or run `.\launch_windows.bat` in PowerShell. On Linux, run `./launch_linux.sh`.
 
-**Windows**
+The first launch creates `.venv` and installs the pinned wheels from the configured pip index. Later launches reuse the local environment and can run offline. If dependency setup is interrupted, rerun the launcher to continue. The app uses built-in settings and command-line options. A dotenv file is unnecessary.
 
-```powershell
-py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --only-binary=:all: -r requirements.txt
-.\launch_windows.bat
-```
+For offline first launch, set `PIP_NO_INDEX=1` and set `PIP_FIND_LINKS` to the wheelhouse path, then run the same launcher. The wheelhouse must contain every pinned wheel for the selected interpreter and platform. If the Windows launch window closes after an error, run the batch launcher from an open terminal to read the diagnostic.
 
-Use `py -3.12` if that is the installed version.
-
-**Linux**
-
-```sh
-python3 -m venv .venv
-.venv/bin/python -m pip install --only-binary=:all: -r requirements.txt
-./launch_linux.sh
-```
-
-Use `python3.12` or `python3.13` if `python3` points elsewhere. For offline setup, add `--no-index --find-links PATH_TO_WHEELS` to the same install command and supply the wheels for your platform and interpreter.
 
 Waitress prints the URL and opens it in a browser. The default is `http://127.0.0.1:{{ options.default_port | html_text }}/`. Use `--no-browser` to print the URL only, `--port 8157` to avoid an occupied port, and `--data-dir PATH` to use a different local storage directory. Press Ctrl+C in the launch terminal to stop the server. The default database is `data/{{ options.database_name | html_text }}.sqlite3`.
 

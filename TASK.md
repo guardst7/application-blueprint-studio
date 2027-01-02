@@ -1,5 +1,12 @@
 # Implementation plan and tracker
 
+## Python Interactive Analytics Studio Web 1.0.2 first launch
+
+- Reproduced the failure in `C:\Repos\web-anlalytics-test-1` from sealed 1.0.1. Its launcher expected a prebuilt `.venv` and exited before starting Waitress. Created the missing environment with the original pins and verified the existing app's overview and filtered CSV at port 8050.
+- Version 1.0.2 makes both generated launchers create their own `.venv`, install pinned wheels and repair incomplete dependency setup. The clean-launch verifier starts the public launcher from a different directory, checks the running app, repeats startup offline and exercises a missing-wheel failure and recovery.
+- Updated the blueprint developer guide with the clean first-launch workflow. Windows passed fresh CLI and native wizard generation, the launcher recovery workflow, the Brave browser suite, six generated tests, all 44 ABS regressions and both database seed checks.
+- Imported sealed 1.0.2 into the checkout library. Export matched the ZIP and the preexisting library and application data passed preservation checks. Verification is PARTIAL because native Linux and CPython 3.12 execution are pending. [Verification report](artifacts/evidence/python-interactive-analytics-studio-web/1.0.2/VERIFICATION.md)
+
 ## Python Interactive Analytics Studio Web 1.0.1
 
 - Created a separate Flask, Waitress and SQLite blueprint on `main` from `fa08d8b`. It adapts the desktop operations dataset, nine workspaces and 24 chart and table components for the browser. Shared filters, chart selection, drill-through, CSV interchange, data quality, and imported palettes work through the generated app.

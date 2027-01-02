@@ -1,0 +1,27 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "python-interactive-analytics-studio-web",
+  "blueprint_version": "1.0.1",
+  "repository_parent": "__ABS_TEST_ROOT__",
+  "project": {
+    "name": "Operations Lab",
+    "slug": "operations-lab",
+    "identifier": "operations_lab",
+    "version": "0.1.0",
+    "author": "Example Owner",
+    "description": "Local operations analytics workspace.",
+    "license": "MIT"
+  },
+  "targets": [
+    "windows",
+    "linux"
+  ],
+  "options": {
+    "database_name": "factory-lab",
+    "default_port": 8157
+  },
+  "git": {
+    "initialize": false,
+    "initial_commit": false
+  }
+}

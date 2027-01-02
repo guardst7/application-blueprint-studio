@@ -1,0 +1,28 @@
+{
+  "name": "Python Interactive Analytics Studio Web",
+  "category": "Web/PWA App",
+  "technologies": [
+    "Python",
+    "Flask",
+    "Waitress",
+    "SQLite",
+    "SQLAlchemy",
+    "HTML",
+    "CSS",
+    "JavaScript"
+  ],
+  "platforms": [
+    "Windows",
+    "Linux",
+    "Web Browser"
+  ],
+  "keywords": [
+    "Analytics",
+    "Dashboards",
+    "Data Visualization",
+    "CSV",
+    "Local Web App"
+  ],
+  "prerequisites": "CPython 3.12 or 3.13 with SQLite 3.38+, a modern browser, and the pinned wheels in requirements.txt.",
+  "generation_instructions": "Generate with the desired SQLite name, loopback port and palettes. See the generated README for first launch, test commands and CSV import examples."
+}

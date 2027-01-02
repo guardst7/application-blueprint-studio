@@ -1,5 +1,12 @@
 # Implementation plan and tracker
 
+## Python Interactive Analytics Studio Web 1.0.1
+
+- Created a separate Flask, Waitress and SQLite blueprint on `main` from `fa08d8b`. It adapts the desktop operations dataset, nine workspaces and 24 chart and table components for the browser. Shared filters, chart selection, drill-through, CSV interchange, data quality, and imported palettes work through the generated app.
+- Added the manifest, strict setup options, examples, generated source, launchers, license inventory and verification scripts under `blueprints/python-interactive-analytics-studio-web/`. The first visual review caught indistinguishable chart colors on Forest Mint Dark. Version 1.0.1 fixes the fallback and retains the sealed 1.0.0 in library history.
+- Windows verification covered deterministic packaging and exact export, CLI and native wizard generation, an independent offline wheel install and batch launch, six generated Flask and SQLite tests, all 44 ABS regression tests, native ABS GUI and palette workflows, and both database seed checks.
+- Imported 1.0.1 into the checkout library and verified the sealed export and library integrity. The browser run verified all 24 examples, chart selection, CSV import/export, narrow layout, and palette isolation. Verification is PARTIAL. Native Linux and CPython 3.12 runtime evidence are pending. [Verification report](artifacts/evidence/python-interactive-analytics-studio-web/VERIFICATION.md)
+
 ## Blueprint Library default tab
 
 - Reordered the Blueprint Library tabs to **Discovery metadata**, **Overview and evidence**, then **File inventory**. Opening the Library selects the first tab and displays the selected blueprint's read-only metadata.

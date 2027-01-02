@@ -1,0 +1,45 @@
+<div class="settings-grid">
+  <section class="panel settings">
+    <h2>Appearance</h2>
+    {% if palette_bundle.palettes | length > 1 %}
+    <label>Color palette
+      <select data-palette-picker>
+        {% for item in palette_bundle.palettes %}
+        <option value="{{ item.id }}"{% if item.id == palette_bundle.default %} selected{% endif %}>{{ item.tokens.name }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    {% elif palette_bundle.palettes %}
+    <p>{{ palette_bundle.palettes[0].tokens.name }}</p>
+    {% else %}<p>Operations light</p>{% endif %}
+    <label>Display scale
+      <select data-scale-picker><option value="100">100%</option><option value="115">115%</option><option value="125">125%</option></select>
+    </label>
+  </section>
+  <section class="panel settings">
+    <h2>CSV import</h2>
+    <p>Preview up to 20,000 observations in a UTF-8 CSV, then confirm to add the batch.</p>
+    <form method="post" action="{{ url_for('studio.preview') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>Daily observations<input type="file" name="csv" accept=".csv,text/csv" required></label>
+      <div class="actions"><button>Preview import</button><a href="{{ url_for('studio.example') }}">Download sample CSV</a></div>
+    </form>
+  </section>
+  <section class="panel settings settings-wide">
+    <h2>Local dataset</h2>
+    <p>SQLite file <code>{{ database }}</code> in the configured data directory.</p>
+    <div class="dataset-actions">
+    {% for action, label, note in [('undo', 'Undo latest import', 'Remove the most recently imported batch.'), ('reset', 'Reset sample data', 'Rebuild synthetic facts and keep accepted CSV imports.')] %}
+      <details>
+        <summary>{{ label }}</summary>
+        <p>{{ note }}</p>
+        <form method="post" action="{{ url_for('studio.dataset', action=action) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <label class="check"><input type="checkbox" name="confirm" value="yes" required>Confirm this change</label>
+          <button class="secondary">{{ label }}</button>
+        </form>
+      </details>
+    {% endfor %}
+    </div>
+  </section>
+</div>

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en" data-app="{{ app_identifier }}" data-palettes="{{ palette_bundle.palettes | map(attribute='id') | join(' ') }}" data-default-palette="{{ palette_bundle.default or '' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} · {{ app_name }}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('palette_styles') }}">
+  <script defer src="{{ url_for('static', filename='theme.js') }}"></script>
+  <script defer src="{{ url_for('static', filename='charts.js') }}"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="{{ url_for('studio.workspace') }}"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>{{ app_name }}</a>
+      {% if pages %}
+      <nav aria-label="Workspaces">
+        {% for id, label in pages.items() %}
+          <a href="{{ link(id, p=None) }}"{% if id == page %} aria-current="page"{% endif %}><span class="nav-marker" aria-hidden="true"></span>{{ label }}</a>
+        {% endfor %}
+      </nav>
+      {% endif %}
+      <p class="sidebar-footer"><span class="dot" aria-hidden="true"></span>Local workspace</p>
+    </aside>
+    <main id="main" tabindex="-1">
+      {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="feedback {{ category }}" role="status">{{ message }}</p>
+      {% endfor %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

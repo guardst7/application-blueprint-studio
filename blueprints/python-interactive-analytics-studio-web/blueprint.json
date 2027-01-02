@@ -1,0 +1,120 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "python-interactive-analytics-studio-web",
+  "version": "1.0.1",
+  "display_name": "Python Interactive Analytics Studio Web",
+  "description": "Interactive operations dashboards, 24 reusable browser components, and SQLite-backed exploration and CSV workflows.",
+  "category": "web",
+  "target_platforms": [
+    "windows",
+    "linux"
+  ],
+  "mandatory_features": [
+    "web-server",
+    "analytics",
+    "sqlite",
+    "migrations",
+    "cross-filtering",
+    "drill-through",
+    "import-export",
+    "themes",
+    "testing",
+    "docs"
+  ],
+  "tools": [
+    {
+      "id": "python",
+      "executable": "python",
+      "requirement": "CPython 3.12 or 3.13 with SQLite 3.38+"
+    }
+  ],
+  "file_rules": [
+    {
+      "path": "README.md",
+      "mode": "render"
+    },
+    {
+      "path": "LICENSE",
+      "mode": "render"
+    },
+    {
+      "path": "src/__PROJECT_ID__/config.py",
+      "mode": "render"
+    },
+    {
+      "path": "scripts/project.py",
+      "mode": "render"
+    }
+  ],
+  "checks": [
+    {
+      "id": "generated-source-check",
+      "phase": "generation",
+      "platforms": [
+        "windows",
+        "linux"
+      ],
+      "tool": "python",
+      "argv": [
+        "scripts/check.py"
+      ],
+      "cwd": ".",
+      "timeout_seconds": 30
+    }
+  ],
+  "palette": {
+    "output": "src/__PROJECT_ID__/palette-bundle.json",
+    "required_roles": [
+      "background",
+      "surface",
+      "text",
+      "textMuted",
+      "border",
+      "primary",
+      "onPrimary",
+      "primaryHover",
+      "selection"
+    ],
+    "optional_roles": [
+      "chart1",
+      "chart2",
+      "chart3",
+      "chart4",
+      "chart5"
+    ],
+    "contrast_pairs": [
+      [
+        "text",
+        "background"
+      ],
+      [
+        "text",
+        "surface"
+      ],
+      [
+        "text",
+        "selection"
+      ],
+      [
+        "textMuted",
+        "background"
+      ],
+      [
+        "textMuted",
+        "surface"
+      ],
+      [
+        "textMuted",
+        "selection"
+      ],
+      [
+        "onPrimary",
+        "primary"
+      ],
+      [
+        "onPrimary",
+        "primaryHover"
+      ]
+    ]
+  }
+}

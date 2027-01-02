@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="{{ url_for('studio.workspace', page='settings') }}">← Back to Settings</a>
+<header class="page-head"><div><h1>{{ title }}</h1><p>{{ batch.source }} · {{ number(batch.count) }} rows</p></div></header>
+<section class="panel settings">
+{% if token %}
+  <h2>{{ number(result.accepted) }} observations ready to import</h2>
+  <p>Confirmation adds the complete batch to the local database. This preview expires after ten minutes.</p>
+  <form method="post" action="{{ url_for('studio.commit') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="preview" value="{{ token }}">
+    <button>Confirm import</button>
+  </form>
+{% else %}
+  <h2>Resolve {{ number(result.issues | length) }} issues before importing</h2>
+  <p>Showing up to 100 issues. Correct the file and preview it again.</p>
+  <div class="table-scroll" tabindex="0"><table aria-label="CSV validation issues">
+  <thead><tr><th>Row</th><th>Issue</th></tr></thead>
+  <tbody>{% for issue in result.issues[:100] %}<tr><td>{{ issue.row or 'Key' }}</td><td>{{ issue.message }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+{% endif %}
+</section>
+{% endblock %}

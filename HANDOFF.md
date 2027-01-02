@@ -1,5 +1,11 @@
 # Handoff
 
+## Python Interactive Analytics Studio Web 1.0.1
+
+The checkout library includes **Python Interactive Analytics Studio Web 1.0.1**. Select it in **New Project**. The generated README shows how to prepare a local Python environment, start the loopback server, and use the analytics workspaces. The first launch seeds 8,709 observations. **Component gallery** provides the 24 reusable examples. Use **Settings** to preview an import and **Export CSV** to download the current scope and its query context.
+
+The default port is 8050 and the default database is `data/operations.sqlite3`. Both are available as generation options. Native Linux and CPython 3.12 remain pending. [Import ZIP](artifacts/blueprints/python-interactive-analytics-studio-web-1.0.1.zip) · [Design](blueprints/python-interactive-analytics-studio-web/templates/DESIGN.md) · [Verification](artifacts/evidence/python-interactive-analytics-studio-web/VERIFICATION.md)
+
 ## Blueprint Library default tab
 
 Open **Blueprint Library** from the sidebar. **Discovery metadata** opens first and shows the selected blueprint's read-only details. Use **Edit** to make changes, or switch to **Overview and evidence** or **File inventory**. Reopening the Library returns to **Discovery metadata**. [Windows preview](artifacts/evidence/blueprint-library-discovery-metadata-windows.png)

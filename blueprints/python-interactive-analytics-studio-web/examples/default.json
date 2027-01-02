@@ -1,0 +1,24 @@
+{
+  "contract_version": 1,
+  "blueprint_id": "python-interactive-analytics-studio-web",
+  "blueprint_version": "1.0.1",
+  "repository_parent": "__ABS_TEST_ROOT__",
+  "project": {
+    "name": "Operations Analytics Studio",
+    "slug": "operations-analytics-web",
+    "identifier": "operations_analytics_web",
+    "version": "0.1.0",
+    "author": "Example Owner",
+    "description": "Local operations analytics workspace.",
+    "license": "MIT"
+  },
+  "targets": [
+    "windows",
+    "linux"
+  ],
+  "options": {},
+  "git": {
+    "initialize": false,
+    "initial_commit": false
+  }
+}

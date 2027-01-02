@@ -1,0 +1,82 @@
+{% macro choices(name, label, values, selected) -%}
+<label>{{ label }}
+  <select name="{{ name }}">
+    {% for value in values %}<option value="{{ value }}"{% if selected == value %} selected{% endif %}>{{ value }}</option>{% endfor %}
+  </select>
+</label>
+{%- endmacro %}
+{% macro categories(name, label, values, selected) -%}
+<details class="filter-menu">
+  <summary>{{ label }} <span>{{ (selected | length) if selected else 'All' }}</span></summary>
+  <fieldset>
+    <legend>{{ label }}</legend>
+    {% for value in values %}
+    <label class="check"><input type="checkbox" name="{{ name }}" value="{{ value }}"{% if selected and value in selected %} checked{% endif %}>{{ value }}</label>
+    {% endfor %}
+  </fieldset>
+</details>
+{%- endmacro %}
+<form class="filters panel" method="get" action="{{ url_for('studio.workspace', page=page) }}">
+  {% if query.selection %}<input type="hidden" name="pick" value="{{ pick_value(query.selection) }}">{% endif %}
+  <div class="filter-row">
+    <label>From<input type="date" name="start" value="{{ query.filters.start }}" required></label>
+    <label>Through<input type="date" name="end" value="{{ query.filters.end }}" required></label>
+    {{ categories('site', 'Sites', sites, query.filters.sites) }}
+    {{ categories('type', 'Asset types', types, query.filters.types) }}
+    <label class="search">Search assets<input type="search" name="search" maxlength="80" placeholder="Asset code" value="{{ query.filters.search }}"></label>
+    <button type="submit">Apply filters</button>
+    <a class="button secondary" href="{{ link(start=None, end=None, site=None, type=None, search=None, low=None, high=None, pick=None, hourly=None, p=None) }}">Reset</a>
+  </div>
+  {% if page == 'gallery' %}
+  <div class="view-options">
+    {{ choices('component', 'Component', kinds, kind) }}
+    <button class="secondary" type="submit">Show component</button>
+  </div>
+  {% endif %}
+  <details class="advanced"{% if page in ('trends','comparisons','distributions','performance','records') or page == 'gallery' %} open{% endif %}>
+    <summary>View options and date presets</summary>
+    <div class="view-options">
+      <div class="presets" aria-label="Date presets ending December 31, 2025">
+        <button class="secondary" name="preset" value="7">Last 7 days</button>
+        <button class="secondary" name="preset" value="30">Last 30 days</button>
+        <button class="secondary" name="preset" value="month">December 2025</button>
+      </div>
+      <label>Min availability %<input type="number" min="0" max="100" name="low" value="{{ query.filters.utilization[0] }}" required></label>
+      <label>Max availability %<input type="number" min="0" max="100" name="high" value="{{ query.filters.utilization[1] }}" required></label>
+      {% if page in ('overview','trends','comparisons') or (page == 'gallery' and kind.value in ('Line chart','Multi-series line','Area chart','Vertical bar','Grouped bar')) %}
+      {{ choices('metric', 'Metric', metrics, query.view.metric) }}
+      {% elif 'metric' in params %}<input type="hidden" name="metric" value="{{ params.metric }}">{% endif %}
+      {% if page in ('overview','trends') or (page == 'gallery' and kind.value in ('Line chart','Multi-series line','Area chart','Stacked area')) %}
+      {{ choices('grain', 'Time grain', grains, query.view.grain) }}
+      {% elif 'grain' in params %}<input type="hidden" name="grain" value="{{ params.grain }}">{% endif %}
+      {% if page in ('overview','comparisons') or (page == 'gallery' and kind.value in ('Vertical bar','Grouped bar')) %}
+      {{ choices('group', 'Group by', groups, query.view.group) }}
+      {% elif 'group' in params %}<input type="hidden" name="group" value="{{ params.group }}">{% endif %}
+      {% if page in ('overview','performance') or (page == 'gallery' and kind.value == 'Status indicator') %}
+      <label>Downtime limit (min)<input type="number" name="threshold" min="0" max="180" value="{{ query.view.threshold }}" required></label>
+      {% elif 'threshold' in params %}<input type="hidden" name="threshold" value="{{ params.threshold }}">{% endif %}
+      {% if page == 'distributions' or (page == 'gallery' and kind.value == 'Histogram') %}
+      <label>Histogram bins<input type="number" name="bins" min="3" max="30" value="{{ query.view.bins }}" required></label>
+      {% elif 'bins' in params %}<input type="hidden" name="bins" value="{{ params.bins }}">{% endif %}
+      {% if page == 'comparisons' or (page == 'gallery' and kind.value in ('Horizontal bar','Vertical bar','Grouped bar')) %}
+      <label>Top assets or groups<input type="number" name="top" min="3" max="24" value="{{ query.view.top }}" required></label>
+      {% elif 'top' in params %}<input type="hidden" name="top" value="{{ params.top }}">{% endif %}
+      {% if page == 'comparisons' or (page == 'gallery' and kind.value == 'Grouped bar') %}
+      <label>Grouped bars<select name="comparison"><option value="1">Actual and target</option><option value="0"{% if not query.view.comparison %} selected{% endif %}>Selected metric</option></select></label>
+      {% elif 'comparison' in params %}<input type="hidden" name="comparison" value="{{ params.comparison }}">{% endif %}
+      {% if page == 'distributions' or query.view.hourly_date or (page == 'gallery' and kind.value == 'Heatmap') %}
+      <label>Hourly analysis date<input type="date" name="hourly" value="{{ query.view.hourly_date or '' }}"></label>
+      {% endif %}
+      {% if page == 'overview' or (page == 'gallery' and kind.value == 'Vertical bar') %}
+      {{ choices('mode', 'Bar values', modes, mode) }}
+      {% endif %}
+      {% if page == 'records' or (page == 'gallery' and kind.value == 'Data table') %}
+      {{ choices('sort', 'Sort by', sorts, query.view.sort) }}
+      <label>Direction<select name="order"><option value="desc">Descending</option><option value="asc"{% if not query.view.descending %} selected{% endif %}>Ascending</option></select></label>
+      {{ choices('size', 'Page size', (10, 25, 50, 100), query.view.page_size) }}
+      {% else %}
+      {% for key in ('sort','order','size') %}{% if key in params %}<input type="hidden" name="{{ key }}" value="{{ params[key] }}">{% endif %}{% endfor %}
+      {% endif %}
+    </div>
+  </details>
+</form>

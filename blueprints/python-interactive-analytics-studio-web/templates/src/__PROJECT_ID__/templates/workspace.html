@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% import "components.html" as ui with context %}
+{% block content %}
+<header class="page-head">
+  <div>
+    <h1>{{ title }}</h1>
+    <p>{{ description }}</p>
+  </div>
+  {% if page != 'settings' %}
+  <details class="downloads"><summary>Export CSV</summary>
+    <a href="{{ url_for('studio.export', scope='records', **params) }}">Filtered records + context</a>
+    <a href="{{ url_for('studio.export', scope='summary', **params) }}">Grouped summary + context</a>
+  </details>
+  {% endif %}
+</header>
+
+{% if page != 'settings' %}
+{% include "filters.html" %}
+<div class="scope">
+  <span><span class="dot" aria-hidden="true"></span>2025 synthetic operations fixture</span>
+  <span><strong id="record-count">{{ number(snapshot.records | length) }}</strong> observations</span>
+  {% if query.view.hourly_date %}<span>Hourly date {{ query.view.hourly_date }}</span>{% endif %}
+  {% if query.selection %}<span class="selection">{{ query.selection.label }} <a href="{{ link(pick=None, p=None) }}">Clear selection</a></span>{% endif %}
+  <a class="refresh" title="Read the database again" href="{{ link() }}">Refresh</a>
+</div>
+{% endif %}
+
+{% if page == 'settings' %}
+  {% include "settings.html" %}
+{% else %}
+  {% if page == 'gallery' %}
+  <p class="feedback">The browser components consume chart-ready data from <code>visuals/visual_data.py</code>. Drawing and hit testing live in <code>static/charts.js</code>. See <code>docs/COMPONENTS.md</code> for the data and interaction contracts.</p>
+  {% endif %}
+  {% if page == 'overview' %}
+  <section class="kpis" aria-label="Key metrics">
+    {% for spec in specs[:4] %}{{ ui.chart(spec) }}{% endfor %}
+  </section>
+  {% endif %}
+  {% if page == 'records' or (page == 'gallery' and kind.value == 'Data table') %}
+  <nav class="pager" aria-label="Record pages">
+    {% if snapshot.page_index > 0 %}<a class="button secondary" href="{{ link(p=snapshot.page_index) }}">Previous</a>{% endif %}
+    <span>Page {{ snapshot.page_index + 1 }} of {{ snapshot.page_count }}</span>
+    {% if snapshot.page_index + 1 < snapshot.page_count %}<a class="button secondary" href="{{ link(p=snapshot.page_index + 2) }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+  <div class="dashboard">
+    {% for spec in (specs[4:] if page == 'overview' else specs) %}
+      {% if is_plot(spec) %}{{ ui.chart(spec) }}{% else %}{{ ui.data_table(spec) }}{% endif %}
+    {% endfor %}
+  </div>
+  <footer class="report-footer">Business dates in America/Chicago · USD · Read at <time datetime="{{ updated.isoformat() }}">{{ updated.strftime('%H:%M:%S %Z') }}</time></footer>
+{% endif %}
+{% endblock %}

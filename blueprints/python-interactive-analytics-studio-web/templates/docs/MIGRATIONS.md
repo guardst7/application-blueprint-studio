@@ -1,0 +1,7 @@
+# Initialization, backup and recovery
+
+The first launch creates an app-owned SQLite WAL database, checks migrations, seeds the fixture and records an initialization marker. Subsequent launches check the numbered migration ledger and SQLite integrity. Foreign key enforcement and a bounded busy timeout apply to every connection. Display preferences stay in local browser storage. A missing or corrupt established database reports an error and requires recovery.
+
+`infrastructure/schema.py` has two numbered SQLite migrations for tables and indexes. A migration validates all applied ledger versions and compiled DDL checksums, takes a SQLite online backup before upgrading an existing database, and applies pending DDL in a write transaction. A rollback leaves the existing version intact. Keep prior migration definitions stable, append a new version, and test a copy of the previous production schema with realistic data. Do not transport a live WAL database by copying its main file.
+
+For recovery, close all instances. Preserve the damaged database and its WAL/SHM siblings under a separate name. Verify a compatible candidate using SQLite `PRAGMA integrity_check` and `PRAGMA foreign_key_check`. Restore the candidate to the configured .sqlite3 filename while the app is closed, keeping the initialization marker. Then launch, refresh and reconcile the expected record totals. Use **Reset sample data** only for this demonstration database. After confirmation, it rebuilds synthetic facts and retains rows from accepted CSV batches.

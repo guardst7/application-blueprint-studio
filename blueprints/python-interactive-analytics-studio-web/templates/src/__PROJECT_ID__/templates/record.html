@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<a href="{{ back }}">← Back to results</a>
+<header class="page-head">
+  <div><h1>{{ title }}</h1><p>{{ record.site }} · {{ record.kind }} · Source {{ record.source }}</p></div>
+</header>
+<section class="panel settings">
+  <h2>Daily observation</h2>
+  <p><strong>{{ number(record.output) }}</strong> actual units / {{ number(record.target) }} planned</p>
+  <p>{{ record.running }} / {{ record.scheduled }} scheduled minutes running</p>
+</section>
+<div class="dashboard details-grid">
+  <section class="panel settings">
+    <h2>Downtime events</h2>
+    {% if downtime %}
+    <div class="table-scroll" tabindex="0"><table aria-label="Downtime events">
+      <thead><tr><th>Local timestamp</th><th>Reason</th><th>Minutes</th></tr></thead>
+      <tbody>{% for event in downtime %}<tr><td>{{ event.local.isoformat(sep=' ', timespec='minutes') }}</td><td>{{ event.reason }}</td><td>{{ event.minutes }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p>No downtime events recorded.</p>{% endif %}
+  </section>
+  <section class="panel settings">
+    <h2>Cost events</h2>
+    {% if costs %}
+    <div class="table-scroll" tabindex="0"><table aria-label="Cost events">
+      <thead><tr><th>UTC timestamp</th><th>Category</th><th>USD</th></tr></thead>
+      <tbody>{% for event in costs %}<tr><td>{{ event.start.isoformat(sep=' ', timespec='minutes') }}</td><td>{{ event.category }}</td><td>{{ number(event.cents / 100) }}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}<p>No cost events recorded.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,53 @@
+{% macro chart(spec) %}
+  {% if spec.kind.value == 'KPI card' %}
+  {% set value = spec.series[0].points[0].value %}
+  <article class="kpi panel">
+    <h2>{{ spec.title }}</h2>
+    <p class="value">{{ number(value) }}{% if value is not none %}<span>{{ spec.unit }}</span>{% endif %}</p>
+    <p class="note">{{ spec.note }}</p>
+  </article>
+  {% else %}
+  <article class="chart panel" data-select-url="{{ link(p=None, pick=None) }}" data-chart-kind="{{ spec.kind.value }}">
+    <header><h2>{{ spec.title }}</h2><span>{{ spec.unit }}</span></header>
+    <div class="chart-legend" data-legend aria-label="Chart series"></div>
+    <div class="plot">
+      <canvas role="img" aria-label="{{ spec.title }}. Values are available under Chart data."></canvas>
+      <span class="chart-tooltip" hidden></span>
+    </div>
+    {% if spec.note %}<p class="note">{{ spec.note }}</p>{% endif %}
+    <details class="chart-data"><summary>Chart data</summary><div data-values></div></details>
+    <script type="application/json">{{ chart_json(spec) | tojson }}</script>
+    <noscript><p>Enable JavaScript to view this chart and its data table.</p></noscript>
+  </article>
+  {% endif %}
+{% endmacro %}
+{% macro data_table(spec) %}
+  {% set records = spec.title.startswith('Asset-day') or spec.title.startswith('Exceptions') %}
+  <section class="table-panel panel">
+    <h2>{{ spec.title }}</h2>
+    {% if not spec.rows %}<p class="note">No rows match this scope.</p>{% else %}
+    <div class="table-scroll" tabindex="0" aria-label="{{ spec.title }}">
+      <table aria-label="{{ spec.title }}">
+        <thead><tr>{% for column in spec.columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for row in spec.rows %}
+          {% set key = spec.keys[loop.index0] if loop.index0 < spec.keys | length else none %}
+          <tr>
+            {% for cell in row %}
+            <td>
+              {% if records and key and loop.index == 2 %}
+                <a href="{{ url_for('studio.record', asset=key.records[0][0], day=key.records[0][1].isoformat(), origin=page, **params) }}">{{ number(cell) }}</a>
+              {% elif not records and key and loop.first %}
+                <a href="{{ link(pick=pick_value(key), p=None) }}">{{ number(cell) }}</a>
+              {% else %}{{ number(cell) }}{% endif %}
+            </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+    {% if spec.note %}<p class="note">{{ 'Open an asset to inspect its downtime and cost events.' if records else spec.note }}</p>{% endif %}
+  </section>
+{% endmacro %}

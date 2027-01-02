@@ -95,6 +95,8 @@ def main():
                 child_button(app.body, "Review plan").invoke()
                 wait(app)
                 assert app.wizard.step == 3
+                expected_palettes = "Updated Mint (default)" if len(chosen) == 1 else "Native Coral, Updated Mint (default)"
+                assert any(label.cget("text") == expected_palettes for label in descendants(app.body, ttk.Label))
                 pinned = parent / f"{slug}.json"
                 pinned.write_text(json.dumps(app.wizard.plan["setup"]), encoding="utf-8")
                 cli = subprocess.run([sys.executable, "-m", "application_blueprint_studio", "--data-dir", str(studio.data),

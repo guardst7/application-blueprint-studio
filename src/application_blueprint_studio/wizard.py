@@ -19,6 +19,7 @@ from .domain import StudioError, canonical, read_json
 from .filesystem import checked_path, portable, write_new
 from .gui_palettes import swatches
 from .palettes import incompatibility
+from .wizard_review import ReviewPlanView
 from .wizard_result import ResultView
 
 
@@ -179,7 +180,7 @@ class Wizard:
         frame = self.app.body
         steps = ("Blueprint", "Project details", "Platforms and options", "Review plan", "Generate", "Result")
         ttk.Label(frame, text=f"{self.step + 1} of {len(steps)}  ·  {steps[self.step]}", style="Heading.TLabel").pack(anchor="w", pady=(0, 10))
-        if self.step < 4:
+        if self.step < 3:
             bar = ttk.Frame(frame)
             bar.pack(side="bottom", fill="x", pady=(12, 0))
             if self.step:
@@ -453,21 +454,16 @@ class Wizard:
         self.app.work("Planning project", lambda: self.studio.generation.plan(setup), ready)
 
     def review(self, frame: ttk.Frame) -> None:
-        """Show pinned output, exact argv and portable save actions before approval."""
-        ttk.Label(frame, text=self.plan["destination"], wraplength=650).pack(anchor="w", pady=(0, 8))
+        """Show the pinned plan with its generation actions outside the scroll area."""
         controls = ttk.Frame(frame)
-        controls.pack(side="bottom", fill="x", pady=(8, 0))
-        ttk.Button(controls, text="Save setup…", command=self.save_file).pack(side="left", padx=(0, 6))
-        ttk.Button(controls, text="Save profile…", command=self.save_profile).pack(side="left", padx=(0, 6))
-        ttk.Button(controls, text="Copy CLI command", command=self.copy_command).pack(side="left")
-        ttk.Button(controls, text="Generate…", command=self.generate).pack(side="right")
-        warnings = [check for check in self.plan["checks"] if check.get("status") in {"blocked", "skipped"}]
-        if warnings:
-            notice = warnings[0]["message"]
-            if len(warnings) > 1:
-                notice = f"{len(warnings)} checks need attention. {notice} See the plan below for all check details."
-            ttk.Label(frame, text=notice, wraplength=650).pack(anchor="w", pady=(0, 8))
-        self.app.text(frame, self.plan)
+        controls.pack(side="bottom", fill="x", pady=(10, 0))
+        ttk.Separator(controls).pack(fill="x", pady=(0, 8))
+        ttk.Button(controls, text="Generate…", command=self.generate, style="Primary.TButton").pack(side="right")
+        for label, action in (("Back", self.back), ("Load setup…", self.load_file),
+                              ("Save setup…", self.save_file), ("Save profile…", self.save_profile)):
+            ttk.Button(controls, text=label, command=action).pack(side="left", padx=(0, 6))
+        ReviewPlanView(self.app, frame, self.plan, self.blueprint_metadata["name"],
+                       self.selected["schema"], copy_command=self.copy_command)
 
     def save_file(self) -> bool:
         """Persist the exact reviewed setup to a new JSON file."""

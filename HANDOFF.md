@@ -1,5 +1,9 @@
 # Handoff
 
+## New Project review plan
+
+Open **New Project** and proceed to **Review plan**. Confirm the destination, project and blueprint summaries, selected options and palettes, and check preflight. **Pending** checks run after **Generate**. Blocked and skipped checks show their reasons beside the status. **Technical details** contains the planned files, exact commands, digest and plan JSON. Use **Copy CLI command** there to copy the generation command for the saved setup. [Windows capture](artifacts/evidence/new-project-review-plan-windows.png) · [Wizard design](docs/GUI-DESIGN.md#wizard)
+
 ## Review generation checks before publication
 
 New Project shows each check's status and reason, with **View output** for captured diagnostics. If any check needs attention, choose **Publish with warnings**, **Cancel generation**, or **Decide later**. Open a pending job in Projects or Generation History to resume. The published result and job history show the accepted checks.

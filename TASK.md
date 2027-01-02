@@ -1,5 +1,13 @@
 # Implementation plan and tracker
 
+## Human-readable New Project review plan
+
+- Implemented on `main` from `cda0977`. Replaced the wizard's raw review JSON with a destination card, project and blueprint summaries, preflight check rows and selected options and palettes. Kept the wizard actions in a fixed footer, with **Generate** as the primary action.
+- Planning presents Pending, Blocked and Skipped statuses. Check results are available after generation through the existing review and publication workflow. The collapsed technical view provides the planned files, exact check commands, pinned digest, exact plan JSON and copyable CLI command.
+- Code is in `wizard_review.py`, `wizard.py` and the desktop theme palette. Extended both native Tk integration workflows with plan assertions. [Wizard design](docs/GUI-DESIGN.md#wizard)
+- Native Windows verification covered exact plan and CLI parity, clipboard actions, pending, blocked and skipped statuses, selected palette names and defaults, and generation from the new view. A released PWA plan with Node absent from Studio's PATH was inspected at 1130 × 740 in the light theme and 860 × 585 in the dark theme. The preflight warned about Node.js and **Generate** was available in both cases. [Windows capture](artifacts/evidence/new-project-review-plan-windows.png)
+- All 44 regressions passed with `python -m unittest discover -s tests -v`. Both `python tests/native_gui.py` and `python tests/native_palettes.py` passed with `PYTHONPATH=src;tests`. Both seed databases passed `python db/verify_databases.py`. Verification is PARTIAL across platforms. Native Linux was unavailable.
+
 ## Review generation checks before publication
 
 - Implemented on `main` from `67b49a8`. Studio collects the outcome, reason and bounded output of each generation check. A failed, blocked or skipped check retains the rendered stage for an explicit publication or cancellation decision.

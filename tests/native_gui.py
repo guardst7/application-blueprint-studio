@@ -349,10 +349,39 @@ def main() -> None:
             child_button(app.body, "Review plan").invoke()
             wait(app)
             assert app.wizard.step == 3 and app.wizard.plan["setup"]["options"] == {"demo": False}
+            plan_labels = {label.cget("text") for label in descendants(app.body, ttk.Label)}
+            assert {"Destination", str(parent / "example"), "Project", "Blueprint", "Options and palettes",
+                    "Demo", "Off", "Pending", f"Generation checks on {host.capitalize()}"} <= plan_labels
+            assert not {"Passed", "Failed"} & plan_labels
+            assert not descendants(app.body, tk.Text)
+            child_button(app.body, "Copy path").invoke()
+            assert root.clipboard_get() == str(parent / "example")
+            geometry = root.geometry()
+            root.geometry("860x585")
+            root.update()
+            generate = child_button(app.body, "Generate…")
+            assert generate.winfo_viewable() and generate.winfo_width() > 1
+            assert generate.winfo_x() + generate.winfo_width() <= generate.master.winfo_width()
+            child_button(app.body, "▸  Technical details").invoke()
+            root.update()
+            tabs, = descendants(app.body, ttk.Notebook)
+            assert tuple(tabs.tab(tab, "text") for tab in tabs.tabs()) == ("Planned files", "Check commands", "Plan JSON")
+            tab = root.nametowidget(tabs.tabs()[-1])
+            tabs.select(tab)
+            plan_text, = descendants(tab, tk.Text)
+            assert json.loads(plan_text.get("1.0", "end-1c")) == app.wizard.plan
+            assert any(app.wizard.plan["digest"] in label.cget("text") for label in descendants(app.body, ttk.Label))
+            child_button(app.body, "▾  Technical details").invoke()
+            assert not tabs.winfo_viewable()
+            root.geometry(geometry)
+            root.update()
             configuration = parent / "setup.json"
             with patch("application_blueprint_studio.wizard.filedialog.asksaveasfilename", return_value=str(configuration)):
                 child_button(app.body, "Save setup…").invoke()
             assert json.loads(configuration.read_text(encoding="utf-8")) == app.wizard.plan["setup"]
+            child_button(app.body, "▸  Technical details").invoke()
+            child_button(app.body, "Copy CLI command").invoke()
+            assert "project create" in root.clipboard_get() and str(configuration) in root.clipboard_get()
             output = subprocess.run([sys.executable, "-m", "application_blueprint_studio", "--data-dir", str(studio.data),
                                      "--json", "project", "plan", "--config", str(configuration)],
                                     capture_output=True, text=True, timeout=30, check=True)
@@ -482,6 +511,10 @@ def main() -> None:
                 child_button(app.body, "Review plan").invoke()
                 wait(app)
                 assert any("abs-fixture-missing-runtime" in label.cget("text") for label in descendants(app.body, ttk.Label))
+                labels = {label.cget("text") for label in descendants(app.body, ttk.Label)}
+                assert {"Blocked", "Pending", "Missing runtime"} <= labels
+                assert not {"Passed", "Failed"} & labels
+                assert child_button(app.body, "Generate…").instate(("!disabled",))
                 with patch("application_blueprint_studio.wizard.messagebox.askyesno", return_value=True):
                     child_button(app.body, "Generate…").invoke()
                     wait(app)
@@ -516,6 +549,17 @@ def main() -> None:
             wait(app)
             assert studio.history(cancelled)["status"] == "cancelled"
             assert not (parent / "ui-review-cancel").exists()
+            other_host = "linux" if host == "windows" else "windows"
+            studio.library.install(validate_entries(fixture("2.0.1", targets=[other_host])))
+            app.show("New Project")
+            wait(app)
+            app.wizard.load(dict(config(parent, slug="ui-other-host", targets=[other_host]), blueprint_version="2.0.1"))
+            wait(app)
+            child_button(app.body, "Next").invoke()
+            child_button(app.body, "Review plan").invoke()
+            wait(app)
+            labels = {label.cget("text") for label in descendants(app.body, ttk.Label)}
+            assert "Skipped" in labels and any(f"Run this check on {other_host}" in label for label in labels)
             root.geometry("900x640")
             root.update()
             assert root.winfo_width() >= 850
@@ -539,6 +583,7 @@ def main() -> None:
                                           "metadata read-only, edit, save, cancel, navigation discard and search",
                                           "one row per blueprint, numeric version selection, older export",
                                           "GUI and CLI version parity, pinned setup and older generation", "history", "resize",
+                                          "readable preflight plan, small-window actions, exact details, clipboard and host-specific check statuses",
                                           "result snapshot, elapsed time, project actions, exact JSON and failure recovery",
                                           "check warnings, output, explicit publication and cancelling from persistent job history",
                                           "metadata import dialog in all themes, cancel, keep, overwrite, edit and search",
